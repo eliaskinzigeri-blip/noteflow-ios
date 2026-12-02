@@ -80,7 +80,7 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
         text.utf8.reduce(UInt32(5381)) { ($0 &<< 5) &+ $0 &+ UInt32($1) }
     }
 
-    private struct Item { let id: String; let at: Date; let title: String; let body: String }
+    private struct Item { let id: String; let at: Date; let title: String; let body: String; let url: String }
 
     func schedule(_ plan: Plan) {
         guard Prefs.notify else { clear(); return }
@@ -88,11 +88,11 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
         let now = Date()
         for a in plan.alerts ?? [] {
             guard let at = Reminders.iso.date(from: a.at) ?? Reminders.isoPlain.date(from: a.at), at > now else { continue }
-            items.append(Item(id: "\(prefix)\(Int(at.timeIntervalSince1970))-\(Reminders.stable(a.title))", at: at, title: a.title, body: a.body))
+            items.append(Item(id: "\(prefix)\(Int(at.timeIntervalSince1970))-\(Reminders.stable(a.title))", at: at, title: a.title, body: a.body, url: a.url ?? ""))
         }
         items.sort { $0.at < $1.at }
         let chosen = Array(items.prefix(60))
-        let sig = chosen.map { "\($0.id)\($0.title)\($0.body)" }.joined(separator: "|")
+        let sig = chosen.map { "\($0.id)\($0.title)\($0.body)\($0.url)" }.joined(separator: "|")
         guard sig != UserDefaults.standard.string(forKey: "remindersSig") else { return }
 
         center.requestAuthorization(options: [.alert, .sound, .badge]) { [weak self] ok, _ in
@@ -104,6 +104,7 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
                     content.title = item.title
                     content.body = item.body
                     content.sound = .default
+                    if !item.url.isEmpty { content.userInfo = ["url": item.url] }  // un toucher ouvre le chapitre à réviser
                     let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: item.at)
                     let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
                     self.center.add(UNNotificationRequest(identifier: item.id, content: content, trigger: trigger))

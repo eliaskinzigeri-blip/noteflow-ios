@@ -24,7 +24,7 @@ struct PlanDay: Codable {
     let sessions: [PlanSession]?  // séances Prépa Basket
 }
 struct PlanSession: Codable { let label: String; let start: Double; let end: Double }
-struct PlanAlert: Codable { let at: String; let title: String; let body: String }
+struct PlanAlert: Codable { let at: String; let title: String; let body: String; var url: String? = nil }
 struct Plan: Codable {
     let type: String
     let home: PlanPoint?
