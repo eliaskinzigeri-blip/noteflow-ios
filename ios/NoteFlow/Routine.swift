@@ -236,13 +236,17 @@ final class Routine: NSObject, CLLocationManagerDelegate {
         let key = "\(day)|\(Int(steps[a].start))"
         let midnight = Calendar.current.startOfDay(for: now)
         let at = { (m: Double) in midnight.addingTimeInterval(m * 60) }
+        // On ne part jamais avant la fin du cours (ou de la séance) en cours : l'heure calculée avec ta position
+        // peut tomber en plein cours (marche longue depuis le collège), mais tu ne peux pas sortir avant.
+        let busy = steps.filter { ($0.kind == "lesson" || $0.kind == "session") && $0.start <= minute + 0.5 && minute < $0.end }.map(\.end).max()
+        let floor = busy.map(at) ?? .distantPast
         if let k = (a...b).first(where: { steps[$0].kind == "bus" }) {
             let need = legStart(steps, k, first: a).flatMap(walkTime).map { $0 + 120 } ?? (steps[k].start - steps[a].start) * 60
-            return Leave(at: at(steps[k].start).addingTimeInterval(-need), what: "\(steps[k].label) à \(Routine.clock(steps[k].start))", key: key)
+            return Leave(at: max(floor, at(steps[k].start).addingTimeInterval(-need)), what: "\(steps[k].label) à \(Routine.clock(steps[k].start))", key: key)
         }
         let need = steps[b].pts.last.flatMap(walkTime).map { $0 + 60 } ?? (steps[b].end - steps[a].start) * 60
         let (_, name) = target(steps, b)
-        return Leave(at: at(steps[b].end).addingTimeInterval(-need), what: "\(name) à \(Routine.clock(steps[b].end))", key: key)
+        return Leave(at: max(floor, at(steps[b].end).addingTimeInterval(-need)), what: "\(name) à \(Routine.clock(steps[b].end))", key: key)
     }
 
     /// Notification « Pars maintenant », programmée à l'heure de départ et recalée quand elle bouge
