@@ -17,12 +17,12 @@
       "category": "education",
       "versions": [
         {
-          "version": "1.0.29",
-          "buildVersion": "29",
-          "date": "2026-11-26T21:34:58Z",
-          "localizedDescription": "App iPhone : rappels en notification activés par défaut",
-          "downloadURL": "https://github.com/eliaskinzigeri-blip/noteflow-ios/releases/download/v1.0.29/NoteFlow.ipa",
-          "size": 707734,
+          "version": "1.0.30",
+          "buildVersion": "30",
+          "date": "2026-12-02T10:49:43Z",
+          "localizedDescription": "App iPhone : « Pars maintenant » jamais avant la fin du cours en cours",
+          "downloadURL": "https://github.com/eliaskinzigeri-blip/noteflow-ios/releases/download/v1.0.30/NoteFlow.ipa",
+          "size": 708775,
           "minOSVersion": "17.0"
         }
       ],
