@@ -16,16 +16,32 @@ final class Wake {
     private var alarmBusy = false
     private var alarmTry = Date.distantPast
 
-    /// Réveils du planning après `after`, dans l'ordre (aujourd'hui et demain : les jours envoyés par le site)
-    private func wakes(_ plan: Plan?, after: Date) -> [Date] {
+    /// Réveils du planning après `after`, dans l'ordre (aujourd'hui et demain : les jours envoyés par le site).
+    /// Le réveil du jour désactivé dans les réglages (« Désactiver le prochain réveil ») est écarté, sauf si `all`.
+    private func wakes(_ plan: Plan?, after: Date, all: Bool = false) -> [Date] {
         guard let plan else { return [] }
         return plan.days.compactMap { day -> Date? in
             guard let wake = day.wake, let midnight = PlanClock.midnight(day.day) else { return nil }
             if Prefs.schoolOnly && day.school != true { return nil }
+            if !all && day.day == Prefs.skipWake { return nil }
             return midnight.addingTimeInterval(wake * 60)
         }
         .filter { $0 > after }
         .sorted()
+    }
+
+    /// Prochain réveil du planning, désactivé ou non : son jour (yyyy-MM-dd) et son heure. Sert au bouton des réglages.
+    func upcoming(_ plan: Plan?) -> (day: String, at: Date)? {
+        guard let plan else { return nil }
+        let after = Date().addingTimeInterval(60)
+        return plan.days.compactMap { day -> (String, Date)? in
+            guard let wake = day.wake, let midnight = PlanClock.midnight(day.day) else { return nil }
+            if Prefs.schoolOnly && day.school != true { return nil }
+            let at = midnight.addingTimeInterval(wake * 60)
+            return at > after ? (day.day, at) : nil
+        }
+        .min { $0.1 < $1.1 }
+        .map { (day: $0.0, at: $0.1) }
     }
 
     /// Prochain réveil du planning (aujourd'hui s'il n'est pas passé, sinon demain)

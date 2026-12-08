@@ -19,6 +19,8 @@ enum Prefs {
 
     /// Réveil intelligent : désactivé tant que l'élève ne l'a pas allumé
     static var wakeOn: Bool { flag("wakeOn", false) }
+    /// Jour (yyyy-MM-dd) dont le réveil est désactivé, une seule fois : les autres jours gardent leur réveil
+    static var skipWake: String { d.string(forKey: "skipWake") ?? "" }
     static var schoolOnly: Bool { flag("wakeSchoolOnly", true) }
     /// "phone", "hue" ou "both"
     static var wakeMode: String { d.string(forKey: "wakeMode") ?? "phone" }

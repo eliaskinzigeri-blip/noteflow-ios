@@ -12,6 +12,7 @@ struct SettingsView: View {
     @AppStorage("leaveAlert") private var leaveAlert = true
     @AppStorage("wakeOn") private var wakeOn = false
     @AppStorage("wakeSchoolOnly") private var schoolOnly = true
+    @AppStorage("skipWake") private var skipWake = ""
     @AppStorage("wakeMode") private var wakeMode = "phone"
     @AppStorage("sunrise") private var sunrise = 20
     @AppStorage("stimulate") private var stimulate = true
@@ -104,6 +105,25 @@ struct SettingsView: View {
                 }
                 Toggle("Seulement les jours de cours", isOn: $schoolOnly)
                 LabeledContent("Prochain réveil", value: nextWake.map(Self.when) ?? "aucun prévu")
+                // Une seule fois : le réveil de ce jour-là ne sonne pas, les suivants restent
+                if let up = Wake.shared.upcoming(Routine.shared.current) {
+                    let skipped = skipWake == up.day
+                    Button {
+                        skipWake = up.day
+                        Wake.shared.sync(Routine.shared.current, force: true)
+                    } label: {
+                        Label(skipped ? "Prochain réveil désactivé" : "Désactiver le prochain réveil (\(Self.when(up.at)))", systemImage: "alarm.waves.left.and.right")
+                    }
+                    .disabled(skipped)
+                    if skipped {
+                        Button {
+                            skipWake = ""
+                            Wake.shared.sync(Routine.shared.current, force: true)
+                        } label: {
+                            Label("Remettre le réveil (\(Self.when(up.at)))", systemImage: "arrow.uturn.backward")
+                        }
+                    }
+                }
                 if wakeMode != "hue" && !PhoneAlarm.available {
                     Text("L’alarme de l’iPhone demande iOS 26 ou plus récent.").font(.footnote).foregroundStyle(.orange)
                 }
