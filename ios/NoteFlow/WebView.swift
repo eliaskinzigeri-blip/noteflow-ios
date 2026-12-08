@@ -168,6 +168,11 @@ struct WebView: UIViewRepresentable {
                 if obj["action"] as? String == "print" { printLesson(image, name: name) } else { saveLesson(image) }
                 return
             }
+            if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let type = obj["type"] as? String, type == "nav" || type == "navStop" {
+                // Navigation lancée ou arrêtée sur le site : guidage dans l'activité en direct (NavGuide.swift)
+                if type == "nav" { NavGuide.shared.start(data) } else { NavGuide.shared.stop() }
+                return
+            }
             if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any], obj["type"] as? String == "menu" {
                 // Menus de la cantine lus sur Pronote : pour Siri (« on mange quoi à la cantine »)
                 if (try? JSONDecoder().decode(Menu.self, from: data)) != nil { UserDefaults.standard.set(data, forKey: "menu") }

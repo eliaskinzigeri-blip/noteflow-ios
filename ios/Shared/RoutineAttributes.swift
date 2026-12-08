@@ -21,6 +21,14 @@ struct RoutineAttributes: ActivityAttributes {
         // Lignes en plus sous l'étape (sac du lendemain : cours, devoirs, évaluations) et météo du trajet
         var lines: [String]? = nil
         var weather: String? = nil
+        // Guidage pas à pied : virage dans moins de 100 m (direction OSRM : left, slight right, uturn…), rue où tourner,
+        // mètres restants (0 : tourne maintenant). `stop` : en bus, appuie sur stop. `alertId` : une nouvelle valeur fait
+        // apparaître l'activité en grand et vibrer le téléphone (comme une notification)
+        var turn: String? = nil
+        var street: String? = nil
+        var turnMeters: Double? = nil
+        var stop: Bool? = nil
+        var alertId: String? = nil
     }
 
     var day: String

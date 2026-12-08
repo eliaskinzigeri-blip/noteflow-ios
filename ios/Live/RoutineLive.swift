@@ -35,15 +35,25 @@ struct RoutineLive: Widget {
             let s = context.state
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Label(navTitle(s), systemImage: icon(s.kind))
-                        .font(.headline)
-                        .lineLimit(1)
+                    if let turn = s.turn {
+                        Label(turnLabel(s), systemImage: turnSymbol(turn)).font(.headline).lineLimit(1)
+                    } else if s.stop == true {
+                        Label("Appuie sur stop", systemImage: "bell.fill").font(.headline).lineLimit(1)
+                    } else {
+                        Label(navTitle(s), systemImage: icon(s.kind))
+                            .font(.headline)
+                            .lineLimit(1)
+                    }
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Countdown(state: s, font: .headline)
+                    if s.turn == nil && s.stop != true { Countdown(state: s, font: .headline) }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    if s.travel {
+                    if let turn = s.turn {
+                        Text(turnSentence(turn, street: s.street)).font(.subheadline).lineLimit(2)
+                    } else if s.stop == true {
+                        Text("Descends à \(s.street ?? "ton arrêt")").font(.subheadline).lineLimit(2)
+                    } else if s.travel {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(arrival(s)).font(.caption).foregroundStyle(NF.soft).lineLimit(1)
                             Track(progress: s.progress ?? 0, kind: s.kind)
@@ -57,14 +67,26 @@ struct RoutineLive: Widget {
                     }
                 }
             } compactLeading: {
-                Image(systemName: icon(s.kind)).foregroundStyle(NF.accent)
+                Image(systemName: s.turn.map(turnSymbol) ?? (s.stop == true ? "bell.fill" : icon(s.kind))).foregroundStyle(NF.accent)
             } compactTrailing: {
-                Countdown(state: s, font: .caption2.weight(.semibold), compact: true)
+                if s.turn != nil {
+                    Text(turnLabel(s)).font(.caption2.weight(.semibold)).lineLimit(1)
+                } else if s.stop == true {
+                    Text("Stop").font(.caption2.weight(.semibold))
+                } else {
+                    Countdown(state: s, font: .caption2.weight(.semibold), compact: true)
+                }
             } minimal: {
-                Image(systemName: icon(s.kind)).foregroundStyle(NF.accent)
+                Image(systemName: s.turn.map(turnSymbol) ?? (s.stop == true ? "bell.fill" : icon(s.kind))).foregroundStyle(NF.accent)
             }
         }
     }
+}
+
+/// « 20 m » (virage dans moins de 100 m) ou « Maintenant » à 0 m
+func turnLabel(_ s: RoutineAttributes.ContentState) -> String {
+    let m = s.turnMeters ?? 0
+    return m <= 0 ? "Maintenant" : "\(Int(m)) m"
 }
 
 /// Icône de l'étape (bus, marche, attente, cours, routine…).
@@ -177,7 +199,53 @@ struct LockScreenView: View {
     let state: RoutineAttributes.ContentState
 
     var body: some View {
-        if state.travel { travel } else { step }
+        if state.stop == true { stopView }
+        else if state.turn != nil { turnView }
+        else if state.travel { travel }
+        else { step }
+    }
+
+    /// Comme Plans : à moins de 100 m d'un virage, la flèche, les mètres qui baissent et la rue où tourner.
+    /// À 0 m : « Tourne maintenant ».
+    private var turnView: some View {
+        let turn = state.turn ?? "straight"
+        let now = (state.turnMeters ?? 1) <= 0
+        return HStack(alignment: .center, spacing: 16) {
+            Image(systemName: turnSymbol(turn))
+                .font(.system(size: 54, weight: .bold))
+                .frame(width: 64)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(now ? "Tourne maintenant" : turnLabel(state))
+                    .font(.system(size: 32, weight: .bold))
+                    .minimumScaleFactor(0.6)
+                    .lineLimit(1)
+                Text(turnSentence(turn, street: state.street))
+                    .font(.title3.weight(.semibold))
+                    .lineLimit(2)
+            }
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(.white)
+    }
+
+    /// En bus, quand l'arrêt d'avant le tien est passé
+    private var stopView: some View {
+        HStack(alignment: .center, spacing: 16) {
+            Image(systemName: "bell.fill")
+                .font(.system(size: 46, weight: .bold))
+                .frame(width: 64)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Appuie sur stop")
+                    .font(.system(size: 32, weight: .bold))
+                    .minimumScaleFactor(0.6)
+                    .lineLimit(1)
+                Text("Descends à \(state.street ?? "ton arrêt")")
+                    .font(.title3.weight(.semibold))
+                    .lineLimit(2)
+            }
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(.white)
     }
 
     /// Trajet : comme un GPS, avec à droite ce que tu fais (marche, bus ou horloge pour l'attente)

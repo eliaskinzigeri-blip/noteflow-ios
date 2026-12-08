@@ -161,6 +161,12 @@ final class Routine: NSObject, CLLocationManagerDelegate {
         if guess.mode == .walk, now.timeIntervalSince(guess.since) > 60, let v = guess.walkSpeed(now) { pace = pace * 0.9 + v * 0.1 }
         if let p = plan?.home { Weather.shared.update(lat: p.lat, lon: p.lon) }
         else if let h = here { Weather.shared.update(lat: h.coordinate.latitude, lon: h.coordinate.longitude) }
+        // Navigation lancée depuis le site : elle remplace l'étape de la routine (temps libre compris) jusqu'à l'arrivée
+        if let nav = NavGuide.shared.state(here: here, now: now) {
+            if !traveling { traveling = true; tune() }
+            show(nav, day: today)
+            return
+        }
         guard let day = plan?.days.first(where: { $0.day == today }) else {
             if let state = idle(now) { show(state, day: today) }
             return
@@ -626,6 +632,13 @@ final class Routine: NSObject, CLLocationManagerDelegate {
         return abs((a.progress ?? 0) - (b.progress ?? 0)) >= 0.02
     }
 
+    /// Texte de l'alerte (titre, détail) : « Tourne maintenant » ou « Appuie sur stop »
+    private static func alertText(_ s: RoutineAttributes.ContentState) -> (String, String)? {
+        if s.stop == true { return ("Appuie sur stop", "Descends à \(s.street ?? "ton arrêt")") }
+        guard let turn = s.turn, s.turnMeters == 0 else { return nil }
+        return ("Tourne maintenant", turnSentence(turn, street: s.street))
+    }
+
     private func show(_ state: RoutineAttributes.ContentState, day: String) {
         let content = ActivityContent(state: state, staleDate: nil)
         let all = Activity<RoutineAttributes>.activities.filter { $0.activityState == .active || $0.activityState == .stale }
@@ -635,8 +648,17 @@ final class Routine: NSObject, CLLocationManagerDelegate {
             guard changed(last, state) else { return }
             // Nouvelle étape : le bouton « Prochain cours » du Centre de contrôle se met à jour
             if last?.title != state.title, #available(iOS 18.0, *) { ControlCenter.shared.reloadAllControls() }
+            // Nouveau virage à prendre ou « appuie sur stop » : l'activité s'affiche en grand et le téléphone vibre
+            let fresh = state.alertId != nil && state.alertId != last?.alertId
             last = state
-            Task { await activity.update(content) }
+            Task {
+                if fresh, let text = Routine.alertText(state) {
+                    await activity.update(content, alertConfiguration: AlertConfiguration(
+                        title: LocalizedStringResource(stringLiteral: text.0), body: LocalizedStringResource(stringLiteral: text.1), sound: .default))
+                } else {
+                    await activity.update(content)
+                }
+            }
             return
         }
         // Aucune activité (première fois, ou arrêtée par iOS au bout de 8 h) : on en démarre une
