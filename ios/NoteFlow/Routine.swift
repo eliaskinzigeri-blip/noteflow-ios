@@ -639,6 +639,12 @@ final class Routine: NSObject, CLLocationManagerDelegate {
         return ("Tourne maintenant", turnSentence(turn, street: s.street))
     }
 
+    /// Nouvelle étape : son nom, et ce qu'il faut faire ou la suivante
+    private static func stepText(_ s: RoutineAttributes.ContentState) -> (String, String) {
+        let body = !s.detail.isEmpty ? s.detail : (!s.next.isEmpty ? s.next : "C’est parti")
+        return (s.title, body)
+    }
+
     private func show(_ state: RoutineAttributes.ContentState, day: String) {
         let content = ActivityContent(state: state, staleDate: nil)
         let all = Activity<RoutineAttributes>.activities.filter { $0.activityState == .active || $0.activityState == .stale }
@@ -649,10 +655,14 @@ final class Routine: NSObject, CLLocationManagerDelegate {
             // Nouvelle étape : le bouton « Prochain cours » du Centre de contrôle se met à jour
             if last?.title != state.title, #available(iOS 18.0, *) { ControlCenter.shared.reloadAllControls() }
             // Nouveau virage à prendre ou « appuie sur stop » : l'activité s'affiche en grand et le téléphone vibre
-            let fresh = state.alertId != nil && state.alertId != last?.alertId
+            // Nouvelle étape de la routine (douche, brossage de dents, temps libre, dîner…) : même effet
+            let navAlert = state.alertId != nil && state.alertId != last?.alertId
+            let stepAlert = !state.travel && state.turn == nil && state.stop != true && state.kind != "sleep"
+                && last != nil && state.title != last?.title && !(last?.alertId != nil)
+            let fresh = navAlert || stepAlert
             last = state
             Task {
-                if fresh, let text = Routine.alertText(state) {
+                if fresh, let text = Routine.alertText(state) ?? (stepAlert ? Routine.stepText(state) : nil) {
                     await activity.update(content, alertConfiguration: AlertConfiguration(
                         title: LocalizedStringResource(stringLiteral: text.0), body: LocalizedStringResource(stringLiteral: text.1), sound: .default))
                 } else {
