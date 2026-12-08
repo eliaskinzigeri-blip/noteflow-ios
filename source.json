@@ -17,12 +17,12 @@
       "category": "education",
       "versions": [
         {
-          "version": "1.0.33",
-          "buildVersion": "33",
-          "date": "2026-12-02T17:30:43Z",
-          "localizedDescription": "Nouvelle version",
-          "downloadURL": "https://github.com/eliaskinzigeri-blip/noteflow-ios/releases/download/v1.0.33/NoteFlow.ipa",
-          "size": 709534,
+          "version": "1.0.34",
+          "buildVersion": "34",
+          "date": "2026-12-08T06:17:00Z",
+          "localizedDescription": "App iPhone : guidage pas à pas dans l'activité en direct (flèche, mètres et rue à moins de 100 m d'un virage, alerte à 0 m, « appuie sur stop » en bus)",
+          "downloadURL": "https://github.com/eliaskinzigeri-blip/noteflow-ios/releases/download/v1.0.34/NoteFlow.ipa",
+          "size": 745597,
           "minOSVersion": "17.0"
         }
       ],
