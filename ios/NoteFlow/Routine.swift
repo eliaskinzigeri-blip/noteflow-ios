@@ -646,7 +646,9 @@ final class Routine: NSObject, CLLocationManagerDelegate {
     }
 
     private func show(_ state: RoutineAttributes.ContentState, day: String) {
-        let content = ActivityContent(state: state, staleDate: nil)
+        // Pertinence : le guidage et les alertes passent devant les autres activités (Dynamic Island, écran verrouillé)
+        let content = ActivityContent(state: state, staleDate: nil,
+                                      relevanceScore: state.turn != nil || state.stop == true ? 100 : (state.travel ? 50 : 10))
         let all = Activity<RoutineAttributes>.activities.filter { $0.activityState == .active || $0.activityState == .stale }
         if let activity = all.first {
             // Une seule activité, toujours la même : les doublons éventuels disparaissent
@@ -663,7 +665,7 @@ final class Routine: NSObject, CLLocationManagerDelegate {
             last = state
             Task {
                 if fresh, let text = Routine.alertText(state) ?? (stepAlert ? Routine.stepText(state) : nil) {
-                    await activity.update(content, alertConfiguration: AlertConfiguration(
+                    await activity.update(ActivityContent(state: state, staleDate: nil, relevanceScore: 100), alertConfiguration: AlertConfiguration(
                         title: LocalizedStringResource(stringLiteral: text.0), body: LocalizedStringResource(stringLiteral: text.1), sound: .default))
                 } else {
                     await activity.update(content)
