@@ -150,6 +150,15 @@ private enum Modern {
             }
         }
 
+        // Alarmes de NoteFlow que l'app ne suit plus (doublon d'une ancienne version, identifiant perdu) : annulées,
+        // sinon un réveil désactivé sonnerait quand même. AlarmKit ne liste que les alarmes de cette app.
+        if let all = try? manager.alarms {
+            let keep = Set(map.values)
+            for alarm in all where !keep.contains(alarm.id.uuidString) {
+                if case .fixed(let at)? = alarm.schedule, at > now.addingTimeInterval(120) { try? manager.cancel(id: alarm.id) }
+            }
+        }
+
         var ok = true
         let missing = want.filter { map[$0.key] == nil && $0.value > now }
         if !missing.isEmpty {
