@@ -95,6 +95,8 @@ struct WebView: UIViewRepresentable {
     /// Scripts de la page ; refaits quand la copie de la session change, pour qu'un rechargement remette la dernière.
     static func scripts(_ controller: WKUserContentController) {
         controller.removeAllUserScripts()
+        // Prévient le site que cette version de l'app sait scanner des documents (les boutons photo ouvrent alors le scanner)
+        controller.addUserScript(WKUserScript(source: "window.nfScanner = true;", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         if let restore = Session.restoreScript() {
             controller.addUserScript(WKUserScript(source: restore, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
@@ -156,6 +158,11 @@ struct WebView: UIViewRepresentable {
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
             guard let text = message.body as? String, let data = text.data(using: .utf8) else { return }
             // {type:'settings'} : bouton « Régler » de Ma routine ; sinon le planning
+            if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any], obj["type"] as? String == "scan" {
+                // Bouton « Prendre en photo » du site : scanner de documents d'iOS (DocScanner.swift)
+                DocScanner.shared.start(id: (obj["id"] as? String) ?? "", web: message.webView)
+                return
+            }
             if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any], obj["type"] as? String == "settings" {
                 NativeUI.shared.settings = true
                 return

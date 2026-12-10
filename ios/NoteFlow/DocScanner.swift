@@ -1,0 +1,77 @@
+import SwiftUI
+import UIKit
+import VisionKit
+import WebKit
+
+/// Scanner de documents d'iOS (VisionKit) pour les boutons « Prendre en photo » du site : détection des bords,
+/// redressement de la page, contraste, plusieurs pages d'affilée. Les pages sont renvoyées au site en JPEG (base64).
+final class DocScanner: NSObject, VNDocumentCameraViewControllerDelegate {
+    static let shared = DocScanner()
+    private var id = ""
+    private weak var web: WKWebView?
+
+    /// Ouvre le scanner ; le site reçoit les pages par `window.noteflowScan(id, [data:image/jpeg;base64,…])` (liste vide si annulé).
+    func start(id: String, web: WKWebView?) {
+        self.id = id
+        self.web = web
+        guard VNDocumentCameraViewController.isSupported, let top = Self.topController() else {
+            reply([])
+            return
+        }
+        let controller = VNDocumentCameraViewController()
+        controller.delegate = self
+        top.present(controller, animated: true)
+    }
+
+    func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFinishWith scan: VNDocumentCameraScan) {
+        controller.dismiss(animated: true)
+        let count = min(scan.pageCount, 6)
+        // Images réduites avant l'encodage : un scan pleine résolution pèse très lourd en mémoire
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            var pages: [String] = []
+            for i in 0..<count {
+                let image = Self.resized(scan.imageOfPage(at: i), maxSide: 2000)
+                if let data = image.jpegData(compressionQuality: 0.85) {
+                    pages.append("data:image/jpeg;base64," + data.base64EncodedString())
+                }
+            }
+            DispatchQueue.main.async { self?.reply(pages) }
+        }
+    }
+
+    func documentCameraViewControllerDidCancel(_ controller: VNDocumentCameraViewController) {
+        controller.dismiss(animated: true)
+        reply([])
+    }
+
+    func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFailWithError error: Error) {
+        controller.dismiss(animated: true)
+        reply([])
+    }
+
+    private func reply(_ pages: [String]) {
+        guard let idData = try? JSONSerialization.data(withJSONObject: [id]),
+              let pagesData = try? JSONSerialization.data(withJSONObject: pages),
+              let idJSON = String(data: idData, encoding: .utf8), let pagesJSON = String(data: pagesData, encoding: .utf8) else { return }
+        // `idJSON` est un tableau d'un élément : on en tire la chaîne côté page
+        web?.evaluateJavaScript("window.noteflowScan && window.noteflowScan(\(idJSON)[0], \(pagesJSON));", completionHandler: nil)
+    }
+
+    private static func resized(_ image: UIImage, maxSide: CGFloat) -> UIImage {
+        let longest = max(image.size.width, image.size.height)
+        guard longest > maxSide else { return image }
+        let scale = maxSide / longest
+        let size = CGSize(width: (image.size.width * scale).rounded(), height: (image.size.height * scale).rounded())
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+    }
+
+    private static func topController() -> UIViewController? {
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first { $0.activationState == .foregroundActive }
+            ?? UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        var top = scene?.windows.first(where: \.isKeyWindow)?.rootViewController ?? scene?.windows.first?.rootViewController
+        while let next = top?.presentedViewController { top = next }
+        return top
+    }
+}
