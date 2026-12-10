@@ -285,7 +285,15 @@ final class Routine: NSObject, CLLocationManagerDelegate {
     private func extras(_ state: inout RoutineAttributes.ContentState, _ steps: [PlanStep], day: PlanDay, now: Date, minute: Double) {
         let midnight = Calendar.current.startOfDay(for: now)
         if let l = leave(steps, day: day.day, now: now, minute: minute) {
-            if l.at.timeIntervalSince(now) < 3600 {
+            if l.at <= now, now.timeIntervalSince(l.at) < 600 {
+                // L'heure de départ est passée : l'étape en cours (petit déjeuner…) laisse la place à « Pars maintenant »
+                state.title = "Pars maintenant"
+                state.detail = l.what
+                state.kind = "walk"
+                state.start = l.at
+                state.end = max(state.end, now.addingTimeInterval(60))
+                state.next = ""
+            } else if l.at.timeIntervalSince(now) < 3600 {
                 state.next = l.at <= now ? "Pars maintenant · \(l.what)" : "Pars à \(hm(l.at)) · \(l.what)"
             }
             notifyLeave(l, now)
