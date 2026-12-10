@@ -59,9 +59,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ github.run_number }}
         run: |
+          NOTES="Ouvre ce lien sur ton iPhone, puis ajoute le fichier dans SideStore (My Apps, +). Version 1.0.$RUN (${GITHUB_SHA::7})."
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest ios/out/NoteFlow.ipa --target "$GITHUB_SHA" --title "NoteFlow pour iPhone" \
-            --notes "Ouvre ce lien sur ton iPhone, puis ajoute le fichier dans SideStore (My Apps, +). Version 1.0.$RUN (${GITHUB_SHA::7})."
+          if gh release view latest >/dev/null 2>&1; then
+            # La suppression a échoué (erreur GitHub) : on remplace le fichier de la version existante
+            gh release upload latest ios/out/NoteFlow.ipa --clobber
+            gh release edit latest --target "$GITHUB_SHA" --notes "$NOTES"
+          else
+            gh release create latest ios/out/NoteFlow.ipa --target "$GITHUB_SHA" --title "NoteFlow pour iPhone" --notes "$NOTES"
+          fi
           # Version numérotée : l'adresse de téléchargement de la source SideStore ne change plus après coup
           gh release create "v1.0.$RUN" ios/out/NoteFlow.ipa --target "$GITHUB_SHA" \
             --title "NoteFlow 1.0.$RUN" --notes "Version ${GITHUB_SHA::7}." --latest=false
