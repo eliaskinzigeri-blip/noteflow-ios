@@ -31,25 +31,32 @@ final class DocScanner: NSObject, VNDocumentCameraViewControllerDelegate {
     }
 
     func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFinishWith scan: VNDocumentCameraScan) {
-        // Chaque page est réduite tout de suite, une par une (autoreleasepool) : une page pleine résolution pèse des dizaines
-        // de Mo, et les garder toutes en mémoire en même temps fait fermer l'app par iOS
-        var small: [UIImage] = []
-        for i in 0..<min(scan.pageCount, 6) {
-            autoreleasepool { small.append(Self.resized(scan.imageOfPage(at: i), maxSide: 1800)) }
-        }
-        controller.dismiss(animated: true)
-        let images = small
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            var pages: [String] = []
-            for image in images {
-                autoreleasepool {
-                    if let data = image.jpegData(compressionQuality: 0.8) {
-                        pages.append("data:image/jpeg;base64," + data.base64EncodedString())
+        // Les images sont traitées une fois le scanner fermé (la caméra a rendu sa mémoire), une page à la fois, en miniature
+        // directe (preparingThumbnail) : avec la caméra encore ouverte et plusieurs pages pleine résolution, iOS fermait l'app
+        let count = min(scan.pageCount, 6)
+        controller.dismiss(animated: true) {
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                var pages: [String] = []
+                for i in 0..<count {
+                    autoreleasepool {
+                        let full = scan.imageOfPage(at: i)
+                        let image = Self.thumbnail(full, maxSide: 1800)
+                        if let data = image.jpegData(compressionQuality: 0.8) {
+                            pages.append("data:image/jpeg;base64," + data.base64EncodedString())
+                        }
                     }
                 }
+                DispatchQueue.main.async { self?.reply(pages) }
             }
-            DispatchQueue.main.async { self?.reply(pages) }
         }
+    }
+
+    private static func thumbnail(_ image: UIImage, maxSide: CGFloat) -> UIImage {
+        let longest = max(image.size.width, image.size.height)
+        guard longest > maxSide else { return image }
+        let scale = maxSide / longest
+        let size = CGSize(width: (image.size.width * scale).rounded(), height: (image.size.height * scale).rounded())
+        return image.preparingThumbnail(of: size) ?? resized(image, maxSide: maxSide)
     }
 
     func documentCameraViewControllerDidCancel(_ controller: VNDocumentCameraViewController) {
