@@ -17,12 +17,12 @@
       "category": "education",
       "versions": [
         {
-          "version": "1.0.41",
-          "buildVersion": "41",
-          "date": "2026-12-10T18:53:22Z",
-          "localizedDescription": "Publication iOS : si la suppression de la version « latest » échoue, son fichier est remplacé",
-          "downloadURL": "https://github.com/eliaskinzigeri-blip/noteflow-ios/releases/download/v1.0.41/NoteFlow.ipa",
-          "size": 759051,
+          "version": "1.0.42",
+          "buildVersion": "42",
+          "date": "2026-12-11T12:41:47Z",
+          "localizedDescription": "App iPhone : le scan de documents est gardé jusqu'à ce que la page le reçoive (rechargement pendant le scan), page rechargée si iOS la tue, pas de rechargement de mise à jour pendant un scan",
+          "downloadURL": "https://github.com/eliaskinzigeri-blip/noteflow-ios/releases/download/v1.0.42/NoteFlow.ipa",
+          "size": 761187,
           "minOSVersion": "17.0"
         }
       ],
