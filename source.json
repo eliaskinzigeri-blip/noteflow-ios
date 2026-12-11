@@ -17,12 +17,12 @@
       "category": "education",
       "versions": [
         {
-          "version": "1.0.43",
-          "buildVersion": "43",
-          "date": "2026-12-11T12:54:32Z",
-          "localizedDescription": "App iPhone : canal nfscan, les pages scannées sont la réponse directe au message de la page",
-          "downloadURL": "https://github.com/eliaskinzigeri-blip/noteflow-ios/releases/download/v1.0.43/NoteFlow.ipa",
-          "size": 762553,
+          "version": "1.0.44",
+          "buildVersion": "44",
+          "date": "2026-12-11T13:07:04Z",
+          "localizedDescription": "App iPhone : pages scannées plus légères (1800 px), pas de rechargement de mise à jour pendant un scan (localStorage)",
+          "downloadURL": "https://github.com/eliaskinzigeri-blip/noteflow-ios/releases/download/v1.0.44/NoteFlow.ipa",
+          "size": 762647,
           "minOSVersion": "17.0"
         }
       ],
