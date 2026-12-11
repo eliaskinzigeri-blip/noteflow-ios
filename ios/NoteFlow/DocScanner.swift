@@ -31,15 +31,21 @@ final class DocScanner: NSObject, VNDocumentCameraViewControllerDelegate {
     }
 
     func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFinishWith scan: VNDocumentCameraScan) {
+        // Chaque page est réduite tout de suite, une par une (autoreleasepool) : une page pleine résolution pèse des dizaines
+        // de Mo, et les garder toutes en mémoire en même temps fait fermer l'app par iOS
+        var small: [UIImage] = []
+        for i in 0..<min(scan.pageCount, 6) {
+            autoreleasepool { small.append(Self.resized(scan.imageOfPage(at: i), maxSide: 1800)) }
+        }
         controller.dismiss(animated: true)
-        let count = min(scan.pageCount, 6)
-        // Images réduites avant l'encodage : un scan pleine résolution pèse très lourd en mémoire
+        let images = small
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             var pages: [String] = []
-            for i in 0..<count {
-                let image = Self.resized(scan.imageOfPage(at: i), maxSide: 1800)
-                if let data = image.jpegData(compressionQuality: 0.8) {
-                    pages.append("data:image/jpeg;base64," + data.base64EncodedString())
+            for image in images {
+                autoreleasepool {
+                    if let data = image.jpegData(compressionQuality: 0.8) {
+                        pages.append("data:image/jpeg;base64," + data.base64EncodedString())
+                    }
                 }
             }
             DispatchQueue.main.async { self?.reply(pages) }
@@ -101,7 +107,14 @@ final class DocScanner: NSObject, VNDocumentCameraViewControllerDelegate {
             switch body["action"] as? String {
             case "pending": replyHandler(DocScanner.shared.pendingScan(), nil)
             case "taken": DocScanner.shared.taken(id); replyHandler(true, nil)
-            default: DocScanner.shared.start(id: id, web: message.webView) { pages in replyHandler(pages, nil) }
+            default:
+                // La réponse ne doit partir qu'une fois (sinon WebKit ferme l'app)
+                var replied = false
+                DocScanner.shared.start(id: id, web: message.webView) { pages in
+                    guard !replied else { return }
+                    replied = true
+                    replyHandler(pages, nil)
+                }
             }
         }
     }
