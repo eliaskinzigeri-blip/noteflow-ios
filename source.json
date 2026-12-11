@@ -17,12 +17,12 @@
       "category": "education",
       "versions": [
         {
-          "version": "1.0.45",
-          "buildVersion": "45",
-          "date": "2026-12-11T13:12:38Z",
-          "localizedDescription": "App iPhone : pages du scanner réduites une par une (mémoire), réponse à la page envoyée une seule fois",
-          "downloadURL": "https://github.com/eliaskinzigeri-blip/noteflow-ios/releases/download/v1.0.45/NoteFlow.ipa",
-          "size": 763079,
+          "version": "1.0.46",
+          "buildVersion": "46",
+          "date": "2026-12-11T13:28:04Z",
+          "localizedDescription": "App iPhone : images du scanner traitées après sa fermeture, en miniatures directes, une page à la fois (l'app n'est plus fermée par iOS)",
+          "downloadURL": "https://github.com/eliaskinzigeri-blip/noteflow-ios/releases/download/v1.0.46/NoteFlow.ipa",
+          "size": 762908,
           "minOSVersion": "17.0"
         }
       ],
