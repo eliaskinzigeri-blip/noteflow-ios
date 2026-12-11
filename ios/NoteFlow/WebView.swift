@@ -114,6 +114,7 @@ struct WebView: UIViewRepresentable {
         // donc les pages et les parcours déjà chargés marchent hors ligne
         config.limitsNavigationsToAppBoundDomains = true
         config.userContentController.add(context.coordinator, name: "noteflow")
+        config.userContentController.addScriptMessageHandler(DocScanner.Bridge(), contentWorld: .page, name: "nfscan")
         WebView.scripts(config.userContentController)
         let view = WKWebView(frame: .zero, configuration: config)
         view.navigationDelegate = context.coordinator

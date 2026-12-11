@@ -12,11 +12,15 @@ final class DocScanner: NSObject, VNDocumentCameraViewControllerDelegate {
     /// Dernier scan pas encore récupéré par la page : si elle s'est rechargée pendant le scan (mémoire, mise à jour du site),
     /// elle le redemande au chargement (« scanPending ») et confirme quand elle l'a (« scanTaken »)
     private var pending: (id: String, pages: [String])?
+    /// Réponse directe à la page (canal « nfscan », message avec réponse) : pas de gros script à évaluer
+    private var done: (([String]) -> Void)?
 
     /// Ouvre le scanner ; le site reçoit les pages par `window.noteflowScan(id, [data:image/jpeg;base64,…])` (liste vide si annulé).
-    func start(id: String, web: WKWebView?) {
+    func start(id: String, web: WKWebView?, done: (([String]) -> Void)? = nil) {
+        self.done?([])  // un scan précédent jamais terminé : sa page n'attend plus
         self.id = id
         self.web = web
+        self.done = done
         guard VNDocumentCameraViewController.isSupported, let top = Self.topController() else {
             reply([])
             return
@@ -54,7 +58,18 @@ final class DocScanner: NSObject, VNDocumentCameraViewControllerDelegate {
 
     private func reply(_ pages: [String]) {
         pending = pages.isEmpty ? nil : (id, pages)
-        send("noteflowScan", id, pages)
+        if let done {
+            self.done = nil
+            done(pages)
+        } else {
+            send("noteflowScan", id, pages)
+        }
+    }
+
+    /// Scan pas encore récupéré (page rechargée pendant le scan), pour le canal « nfscan »
+    func pendingScan() -> [String: Any]? {
+        guard let p = pending else { return nil }
+        return ["id": p.id, "pages": p.pages]
     }
 
     /// La page (rechargée) demande un scan en attente
@@ -75,6 +90,20 @@ final class DocScanner: NSObject, VNDocumentCameraViewControllerDelegate {
               let idJSON = String(data: idData, encoding: .utf8), let pagesJSON = String(data: pagesData, encoding: .utf8) else { return }
         // `idJSON` est un tableau d'un élément : on en tire la chaîne côté page
         web?.evaluateJavaScript("window.\(fn) && window.\(fn)(\(idJSON)[0], \(pagesJSON));", completionHandler: nil)
+    }
+
+    /// Canal « nfscan » : `await webkit.messageHandlers.nfscan.postMessage({action, id})` renvoie directement les pages
+    final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
+        func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
+                                   replyHandler: @escaping (Any?, String?) -> Void) {
+            let body = message.body as? [String: Any] ?? [:]
+            let id = body["id"] as? String ?? ""
+            switch body["action"] as? String {
+            case "pending": replyHandler(DocScanner.shared.pendingScan(), nil)
+            case "taken": DocScanner.shared.taken(id); replyHandler(true, nil)
+            default: DocScanner.shared.start(id: id, web: message.webView) { pages in replyHandler(pages, nil) }
+            }
+        }
     }
 
     private static func resized(_ image: UIImage, maxSide: CGFloat) -> UIImage {
