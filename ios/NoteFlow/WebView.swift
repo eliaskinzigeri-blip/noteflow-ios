@@ -59,7 +59,7 @@ struct WebView: UIViewRepresentable {
         try {
           var now = await signature();
           // Pas pendant un scan de documents : la page perdrait les pages en cours
-          if (now && base && now !== base && !sessionStorage.getItem('nf-scan-ctx')) location.reload();
+          if (now && base && now !== base && !localStorage.getItem('nf-scan-ctx') && !sessionStorage.getItem('nf-scan-ctx')) location.reload();
           else if (now && !base) base = now;
         } catch (e) { /* hors ligne : on garde la page */ }
         busy = false;

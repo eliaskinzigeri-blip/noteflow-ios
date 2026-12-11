@@ -37,8 +37,8 @@ final class DocScanner: NSObject, VNDocumentCameraViewControllerDelegate {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             var pages: [String] = []
             for i in 0..<count {
-                let image = Self.resized(scan.imageOfPage(at: i), maxSide: 2000)
-                if let data = image.jpegData(compressionQuality: 0.85) {
+                let image = Self.resized(scan.imageOfPage(at: i), maxSide: 1800)
+                if let data = image.jpegData(compressionQuality: 0.8) {
                     pages.append("data:image/jpeg;base64," + data.base64EncodedString())
                 }
             }
