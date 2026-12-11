@@ -58,7 +58,8 @@ struct WebView: UIViewRepresentable {
         busy = true;
         try {
           var now = await signature();
-          if (now && base && now !== base) location.reload();
+          // Pas pendant un scan de documents : la page perdrait les pages en cours
+          if (now && base && now !== base && !sessionStorage.getItem('nf-scan-ctx')) location.reload();
           else if (now && !base) base = now;
         } catch (e) { /* hors ligne : on garde la page */ }
         busy = false;
@@ -161,6 +162,12 @@ struct WebView: UIViewRepresentable {
             if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any], obj["type"] as? String == "scan" {
                 // Bouton « Prendre en photo » du site : scanner de documents d'iOS (DocScanner.swift)
                 DocScanner.shared.start(id: (obj["id"] as? String) ?? "", web: message.webView)
+                return
+            }
+            if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let type = obj["type"] as? String,
+               type == "scanPending" || type == "scanTaken" {
+                // Scan récupéré après un rechargement de la page, puis confirmé
+                if type == "scanPending" { DocScanner.shared.resendPending(web: message.webView) } else { DocScanner.shared.taken((obj["id"] as? String) ?? "") }
                 return
             }
             if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any], obj["type"] as? String == "settings" {
@@ -272,6 +279,12 @@ struct WebView: UIViewRepresentable {
             WebView.pending = nil
             // Le site lit sa session avant d'afficher : la page demandée s'ouvre une fois l'app prête
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { WebView.go(webView, target) }
+        }
+
+        /// Page tuée par iOS (mémoire, par exemple pendant le scanner de documents) : rechargée au lieu d'un écran blanc ;
+        /// le scan en attente est redemandé par la page au chargement
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            webView.reload()
         }
 
         /// `target="_blank"` : même règle, le site dans la vue, le reste dans Safari.

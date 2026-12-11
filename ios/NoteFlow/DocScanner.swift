@@ -9,6 +9,9 @@ final class DocScanner: NSObject, VNDocumentCameraViewControllerDelegate {
     static let shared = DocScanner()
     private var id = ""
     private weak var web: WKWebView?
+    /// Dernier scan pas encore récupéré par la page : si elle s'est rechargée pendant le scan (mémoire, mise à jour du site),
+    /// elle le redemande au chargement (« scanPending ») et confirme quand elle l'a (« scanTaken »)
+    private var pending: (id: String, pages: [String])?
 
     /// Ouvre le scanner ; le site reçoit les pages par `window.noteflowScan(id, [data:image/jpeg;base64,…])` (liste vide si annulé).
     func start(id: String, web: WKWebView?) {
@@ -50,11 +53,28 @@ final class DocScanner: NSObject, VNDocumentCameraViewControllerDelegate {
     }
 
     private func reply(_ pages: [String]) {
+        pending = pages.isEmpty ? nil : (id, pages)
+        send("noteflowScan", id, pages)
+    }
+
+    /// La page (rechargée) demande un scan en attente
+    func resendPending(web: WKWebView?) {
+        if let web { self.web = web }
+        guard let p = pending else { return }
+        send("noteflowScanPending", p.id, p.pages)
+    }
+
+    /// La page a bien reçu ce scan : on l'oublie
+    func taken(_ id: String) {
+        if pending?.id == id { pending = nil }
+    }
+
+    private func send(_ fn: String, _ id: String, _ pages: [String]) {
         guard let idData = try? JSONSerialization.data(withJSONObject: [id]),
               let pagesData = try? JSONSerialization.data(withJSONObject: pages),
               let idJSON = String(data: idData, encoding: .utf8), let pagesJSON = String(data: pagesData, encoding: .utf8) else { return }
         // `idJSON` est un tableau d'un élément : on en tire la chaîne côté page
-        web?.evaluateJavaScript("window.noteflowScan && window.noteflowScan(\(idJSON)[0], \(pagesJSON));", completionHandler: nil)
+        web?.evaluateJavaScript("window.\(fn) && window.\(fn)(\(idJSON)[0], \(pagesJSON));", completionHandler: nil)
     }
 
     private static func resized(_ image: UIImage, maxSide: CGFloat) -> UIImage {
