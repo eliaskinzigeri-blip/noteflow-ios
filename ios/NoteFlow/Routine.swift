@@ -68,6 +68,13 @@ final class Routine: NSObject, CLLocationManagerDelegate {
 
     // MARK: Localisation
 
+    /// Relance la localisation en arrière-plan (action « Réveiller NoteFlow » de Raccourcis, app fermée à la main) :
+    /// l'app reste alors éveillée, écran éteint, et la recharge intelligente suit la batterie toute la nuit.
+    func keepAwake() {
+        startLocation()
+        refresh()
+    }
+
     private func startLocation() {
         guard plan != nil else { return }
         switch location.authorizationStatus {

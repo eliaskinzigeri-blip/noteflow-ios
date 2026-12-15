@@ -251,6 +251,23 @@ extension Answers {
     }
 }
 
+/// Action de Raccourcis sans ouvrir l'app : relance NoteFlow en arrière-plan (localisation et batterie). À mettre au
+/// début du raccourci « NoteFlow Batterie » : brancher l'iPhone le soir réveille NoteFlow même s'il a été fermé à la main.
+struct ChargeWakeIntent: AppIntent {
+    static let title: LocalizedStringResource = "Réveiller NoteFlow"
+    static let description = IntentDescription("Relance NoteFlow en arrière-plan, sans l’ouvrir : la routine et la recharge intelligente continuent toute la nuit.")
+    static let openAppWhenRun = false
+
+    func perform() async throws -> some IntentResult {
+        await MainActor.run {
+            Routine.shared.keepAwake()
+            Battery.shared.start()
+            Battery.shared.report(force: true)
+        }
+        return .result()
+    }
+}
+
 struct MenuIntent: AppIntent {
     static let title: LocalizedStringResource = "Menu de la cantine"
     static let description = IntentDescription("Ce qu’on mange à la cantine, d’après les menus publiés sur Pronote.")
