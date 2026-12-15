@@ -10,6 +10,7 @@ struct NoteFlowApp: App {
         _ = Routine.shared  // localisation et activité en direct prêtes dès le lancement (aussi en arrière-plan)
         if Prefs.school { Reminders.shared.authorize() }
         Inbox.shared.poll(force: true)  // notifications de l'école (notes, informations, devoirs)
+        if !Battery.shared.key.isEmpty { Battery.shared.start() }  // recharge intelligente : pourcentage de la batterie
         NoteFlowShortcuts.updateAppShortcutParameters()  // questions à Siri (Siri.swift)
     }
 
@@ -45,14 +46,18 @@ struct NoteFlowApp: App {
                 }
                 Routine.shared.refresh()
                 Inbox.shared.poll(force: true)
+                Battery.shared.report()
             }
-            if now == .background { NoteFlowApp.scheduleRefresh() }
+            if now == .background { NoteFlowApp.scheduleRefresh(); Battery.shared.report() }
         }
         // Réveil d'iOS en arrière-plan (app suspendue, sans localisation « Toujours ») : relevé des notifications de l'école
         .backgroundTask(.appRefresh(Inbox.refreshTask)) {
             NoteFlowApp.scheduleRefresh()
             await withCheckedContinuation { (next: CheckedContinuation<Void, Never>) in
                 DispatchQueue.main.async { Inbox.shared.poll(force: true) { _ in next.resume() } }
+            }
+            await withCheckedContinuation { (next: CheckedContinuation<Void, Never>) in
+                DispatchQueue.main.async { Battery.shared.report(force: true) { next.resume() } }
             }
         }
     }

@@ -13,7 +13,7 @@ struct WebView: UIViewRepresentable {
     (function () {
       var bridge = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.noteflow;
       if (!bridge) return;
-      var sent = '', tries = 0;
+      var sent = '', charge = '', tries = 0;
       async function run() {
         try {
           var token = null;
@@ -31,6 +31,12 @@ struct WebView: UIViewRepresentable {
           if (f && f.key && f.key !== sent) {
             sent = f.key;
             bridge.postMessage(JSON.stringify({ type: 'focus', key: f.key }));
+          }
+          // Recharge intelligente : l'app envoie elle-même le pourcentage de la batterie (Battery.swift)
+          if (!charge) {
+            var c = await fetch('/api/v2/routine/charge', { headers: { Authorization: 'Bearer ' + token } });
+            var cj = c.ok ? await c.json() : null;
+            if (cj && cj.on && cj.key) { charge = cj.key; bridge.postMessage(JSON.stringify({ type: 'charge', key: cj.key })); }
           }
         } catch (e) { /* hors ligne ou pas encore connecté : nouvel essai plus tard */ }
       }
@@ -208,6 +214,11 @@ struct WebView: UIViewRepresentable {
             }
             if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any], obj["type"] as? String == "focus" {
                 if let key = obj["key"] as? String { Inbox.shared.link(key) }
+                return
+            }
+            if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any], obj["type"] as? String == "charge" {
+                // Recharge intelligente activée : l'app envoie le pourcentage de la batterie (Battery.swift)
+                if let key = obj["key"] as? String { Battery.shared.link(key) }
                 return
             }
             Routine.shared.receive(data)
