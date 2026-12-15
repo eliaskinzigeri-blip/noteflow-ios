@@ -17,12 +17,12 @@
       "category": "education",
       "versions": [
         {
-          "version": "1.0.49",
-          "buildVersion": "49",
-          "date": "2026-12-15T23:16:20Z",
-          "localizedDescription": "Action Raccourcis « Réveiller NoteFlow » : relance l'app en arrière-plan sans l'ouvrir (localisation et batterie), même après une fermeture à la main",
-          "downloadURL": "https://github.com/eliaskinzigeri-blip/noteflow-ios/releases/download/v1.0.49/NoteFlow.ipa",
-          "size": 773100,
+          "version": "1.0.50",
+          "buildVersion": "50",
+          "date": "2026-12-15T23:42:39Z",
+          "localizedDescription": "Batterie : pourcentage exact lu dans IOKit (iOS arrondit le sien par tranches de 5 %)",
+          "downloadURL": "https://github.com/eliaskinzigeri-blip/noteflow-ios/releases/download/v1.0.50/NoteFlow.ipa",
+          "size": 774129,
           "minOSVersion": "17.0"
         }
       ],
