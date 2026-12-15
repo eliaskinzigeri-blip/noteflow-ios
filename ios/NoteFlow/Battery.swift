@@ -3,10 +3,10 @@ import UIKit
 
 /// Recharge intelligente : l'app envoie elle-même le pourcentage de l'iPhone, son état (en charge, pleine,
 /// débranché) et, si iOS la donne, la puissance du chargeur à la fonction « noteflow-charge » (avec la clé secrète de
-/// la recharge, envoyée par la vue web). iOS ne laisse aucune app tourner à heure fixe : l'envoi se fait quand le
-/// pourcentage ou l'état change pendant que l'app tourne (premier plan, ou arrière-plan gardé éveillé par la
-/// localisation), à chaque entrée et sortie de l'app, et aux réveils d'iOS. La nuit, app fermée, le raccourci
-/// « NoteFlow Batterie » prend le relais.
+/// la recharge, envoyée par la vue web). L'app reste éveillée en arrière-plan grâce à la localisation de la routine
+/// (Routine.swift), écran éteint compris : l'envoi se fait à chaque changement de pourcentage ou d'état, toutes les
+/// 5 minutes pendant une charge (toutes les 15 sinon), à chaque entrée et sortie de l'app, et aux réveils d'iOS.
+/// Si iOS a fermé l'app (ou si elle a été fermée à la main), le raccourci « NoteFlow Batterie » prend le relais.
 final class Battery {
     static let shared = Battery()
 
@@ -14,6 +14,7 @@ final class Battery {
     private let d = UserDefaults.standard
     private var last: (level: Int, state: String, at: Date)?
     private var observers: [NSObjectProtocol] = []
+    private var timer: Timer?
 
     private init() {}
 
@@ -34,6 +35,12 @@ final class Battery {
         let names = [UIDevice.batteryLevelDidChangeNotification, UIDevice.batteryStateDidChangeNotification]
         observers = names.map { name in
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in self?.report() }
+        }
+        // Envoi régulier, même sans changement : en charge toutes les 5 minutes, sinon toutes les 15
+        timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
+            guard let self, let l = self.last else { self?.report(); return }
+            let every: TimeInterval = l.state == "charging" ? 300 : 900
+            if Date().timeIntervalSince(l.at) >= every { self.report(force: true) }
         }
     }
 
