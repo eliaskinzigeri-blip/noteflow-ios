@@ -51,7 +51,9 @@ final class Battery {
         let device = UIDevice.current
         device.isBatteryMonitoringEnabled = true
         guard k.count >= 20, device.batteryLevel >= 0 else { done?(); return }
-        let level = Int((device.batteryLevel * 100).rounded())
+        // iOS arrondit batteryLevel par tranches de 5 % : la valeur exacte vient d'IOKit quand elle est lisible
+        let exact = Battery.exactLevel()
+        let level = exact ?? Int((device.batteryLevel * 100).rounded())
         let state: String
         switch device.batteryState {
         case .charging: state = "charging"
@@ -66,6 +68,8 @@ final class Battery {
             URLQueryItem(name: "q", value: "battery"), URLQueryItem(name: "k", value: k),
             URLQueryItem(name: "l", value: String(level)), URLQueryItem(name: "s", value: state),
         ]
+        // Valeur arrondie à 5 % : le serveur garde un pourcentage exact récent (raccourci) s'il est proche
+        if exact == nil { parts.queryItems?.append(URLQueryItem(name: "r", value: "5")) }
         if state == "charging" || state == "full", let w = Battery.adapterWatts() {
             parts.queryItems?.append(URLQueryItem(name: "w", value: String(w)))
         }
@@ -79,6 +83,27 @@ final class Battery {
                 done?()
             }
         }.resume()
+    }
+
+    /// Pourcentage exact de la batterie (« Current Capacity » d'IOKit, comme l'affiche la barre d'état). Absent : nil.
+    static func exactLevel() -> Int? {
+        typealias Info = @convention(c) () -> Unmanaged<CFTypeRef>?
+        typealias List = @convention(c) (CFTypeRef) -> Unmanaged<CFArray>?
+        typealias Desc = @convention(c) (CFTypeRef, CFTypeRef) -> Unmanaged<CFDictionary>?
+        guard let lib = dlopen("/System/Library/Frameworks/IOKit.framework/IOKit", RTLD_LAZY) else { return nil }
+        defer { dlclose(lib) }
+        guard let i = dlsym(lib, "IOPSCopyPowerSourcesInfo"), let l = dlsym(lib, "IOPSCopyPowerSourcesList"),
+              let g = dlsym(lib, "IOPSGetPowerSourceDescription") else { return nil }
+        guard let blob = unsafeBitCast(i, to: Info.self)()?.takeRetainedValue(),
+              let listCF = unsafeBitCast(l, to: List.self)(blob)?.takeRetainedValue() else { return nil }
+        for src in (listCF as NSArray) as [AnyObject] {
+            guard let d = unsafeBitCast(g, to: Desc.self)(blob, src)?.takeUnretainedValue(),
+                  let desc = (d as NSDictionary) as? [String: Any],
+                  let cur = desc["Current Capacity"] as? Int, let max = desc["Max Capacity"] as? Int, max > 0 else { continue }
+            let pct = max == 100 ? cur : Int((Double(cur) / Double(max) * 100).rounded())
+            if (0...100).contains(pct) { return pct }
+        }
+        return nil
     }
 
     /// Puissance annoncée par le chargeur branché (W), lue dans IOKit comme le fait Réglages › Batterie. iOS ne la
