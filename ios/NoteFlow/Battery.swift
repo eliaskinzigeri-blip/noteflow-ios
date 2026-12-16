@@ -106,6 +106,20 @@ final class Battery {
         return Autonomy.shared.estimate(level: level, state: state, step: smart != nil ? 1 : 5, appleMinutes: Battery.appleMinutes())
     }
 
+    /// État de la batterie (Réglages › Batterie › État), de 0,5 à 1 : lu sur la puce si iOS le permet (capacité
+    /// maximale réelle / capacité d'origine), sinon 80 % (état de ton iPhone).
+    static func health() -> Double {
+        if let d = smartProps() {
+            if let p = d["MaximumCapacityPercent"] as? Int, (50...100).contains(p) { return Double(p) / 100 }
+            if let m = (d["NominalChargeCapacity"] as? Int) ?? (d["AppleRawMaxCapacity"] as? Int),
+               let design = d["DesignCapacity"] as? Int, design > 0 {
+                let h = Double(m) / Double(design)
+                if h >= 0.5 && h <= 1.05 { return min(1, h) }
+            }
+        }
+        return 0.8
+    }
+
     /// Temps restant calculé par Apple (minutes), s'il est lisible : « Time to Empty » d'IOPowerSources, ou moyenne
     /// de la puce de la batterie (AvgTimeToEmpty). iOS le cache souvent aux apps : nil.
     static func appleMinutes() -> Int? {

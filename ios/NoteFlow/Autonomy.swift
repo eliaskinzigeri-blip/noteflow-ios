@@ -89,9 +89,10 @@ final class Autonomy {
                 return rates[m][hh]
             }
         }
-        // Aucune mesure encore : valeurs moyennes d'un iPhone (nuit très économe)
+        // Aucune mesure encore : valeurs moyennes d'un iPhone neuf (nuit très économe), accélérées par l'usure de
+        // la batterie (à 80 % d'état, chaque pourcentage contient 20 % d'énergie en moins et part plus vite)
         let night = hour < 7 || hour >= 23
-        return (night ? 1.2 : 7) * (low ? 0.7 : 1)
+        return (night ? 1.2 : 7) * (low ? 0.7 : 1) / Battery.health()
     }
 
     /// Pourcentage, date d'extinction prévue, et si le téléphone charge. nil : batterie inconnue.
@@ -127,6 +128,15 @@ final class Autonomy {
             if used >= left { t = t.addingTimeInterval(stepSec * left / used); left = 0; break }
             left -= used
             t = t.addingTimeInterval(stepSec)
+        }
+        // Batterie usée : sous 5 %, la tension s'écroule et l'iPhone s'éteint avant 0 % ; plus l'état est bas, plus tôt
+        let wear = 1 - Battery.health()
+        let cutoff = max(0, min(4, wear * 15))
+        if cutoff > 0, t > now {
+            let usedTotal = pct - left
+            if usedTotal > 0, pct > cutoff {
+                t = now.addingTimeInterval(t.timeIntervalSince(now) * (pct - cutoff) / usedTotal)
+            }
         }
         // Arrondi à 5 minutes : l'activité en direct n'est mise à jour que si la prévision bouge vraiment
         let rounded = Date(timeIntervalSince1970: (t.timeIntervalSince1970 / 300).rounded() * 300)
