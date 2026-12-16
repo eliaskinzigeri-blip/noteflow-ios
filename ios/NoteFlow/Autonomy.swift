@@ -1,0 +1,135 @@
+import Foundation
+import UIKit
+
+/// Autonomie : temps restant avant que l'iPhone s'éteigne, affiché dans l'activité en direct.
+///
+/// iOS ne donne pas aux apps le temps restant ni la consommation des autres apps. On mesure donc la vraie décharge
+/// du téléphone : chaque fois que le pourcentage baisse (débranché), la vitesse de décharge (%/h) est apprise pour
+/// chaque heure de la journée, séparément en mode normal et en économie d'énergie. Elle comprend tout ce qui tourne
+/// réellement (écran, apps en arrière-plan, activités en direct, localisation, réseau). Le temps restant intègre
+/// ces vitesses heure par heure (la nuit consomme bien moins que l'après-midi), corrigées par le rythme du moment
+/// (ou par la mesure de la puce de la batterie quand iOS la laisse lire).
+final class Autonomy {
+    static let shared = Autonomy()
+
+    private let d = UserDefaults.standard
+    /// Vitesses apprises (%/h) : 24 heures × (normal, économie). 0 = pas encore de mesure.
+    private var rates: [[Double]]
+    /// Dernier changement de pourcentage débranché : point de départ de la mesure suivante
+    private var anchor: (level: Double, at: Date, low: Bool)? {
+        didSet {
+            // Gardé si iOS relance l'app entre deux relevés
+            if let a = anchor { d.set([a.level, a.at.timeIntervalSince1970, a.low ? 1 : 0], forKey: "autonomyAnchor") }
+            else { d.removeObject(forKey: "autonomyAnchor") }
+        }
+    }
+    /// Rythme récent (%/h) mesuré sur la décharge en cours
+    private var recent: (rate: Double, at: Date)?
+    private var observer: NSObjectProtocol?
+
+    private init() {
+        let saved = d.array(forKey: "autonomyRates") as? [[Double]]
+        if let a = d.array(forKey: "autonomyAnchor") as? [Double], a.count == 3 {
+            anchor = (a[0], Date(timeIntervalSince1970: a[1]), a[2] == 1)
+        }
+        rates = (saved?.count == 2 && saved?.allSatisfy { $0.count == 24 } == true) ? saved! : [Array(repeating: 0, count: 24), Array(repeating: 0, count: 24)]
+        // Économie d'énergie activée ou coupée : la mesure en cours repart de zéro (elle ne mélange pas les deux modes)
+        observer = NotificationCenter.default.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in
+            self?.anchor = nil
+            Routine.shared.refresh()
+        }
+    }
+
+    private var low: Bool { ProcessInfo.processInfo.isLowPowerModeEnabled }
+
+    /// Nouveau relevé de la batterie (Battery.report) : apprend la vitesse de décharge.
+    /// `step` : précision du pourcentage (1 si exact, 5 si arrondi par iOS).
+    func sample(level: Int, state: String, step: Int) {
+        let now = Date()
+        guard state == "unplugged" else { anchor = nil; recent = nil; return }
+        let lvl = Double(level)
+        guard let a = anchor, a.low == low else { anchor = (lvl, now, low); return }
+        if lvl > a.level { anchor = (lvl, now, low); return }          // rebranché entre-temps
+        guard lvl < a.level else { return }                             // même pourcentage : on attend qu'il baisse
+        let hours = now.timeIntervalSince(a.at) / 3600
+        anchor = (lvl, now, low)
+        // Mesure entre deux changements (chacun pile au franchissement d'un palier) : précise même avec des paliers de 5 %
+        guard hours > 1.0 / 60, hours < 14 else { return }
+        let rate = (a.level - lvl) / hours
+        guard rate > 0.05, rate < 60 else { return }
+        recent = (rate, now)
+        learn(rate, from: a.at, to: now)
+    }
+
+    /// Répartit la mesure sur les heures traversées (moyenne glissante, pondérée par le temps passé dans chaque heure)
+    private func learn(_ rate: Double, from: Date, to: Date) {
+        let m = low ? 1 : 0
+        let cal = Calendar.current
+        var t = from
+        while t < to {
+            let h = cal.component(.hour, from: t)
+            let next = min(to, cal.nextDate(after: t, matching: DateComponents(minute: 0, second: 0), matchingPolicy: .nextTime) ?? to)
+            let w = min(1, next.timeIntervalSince(t) / 3600)            // part d'heure mesurée
+            let alpha = 0.35 * w
+            let old = rates[m][h]
+            rates[m][h] = old == 0 ? rate : old * (1 - alpha) + rate * alpha
+            t = next
+        }
+        d.set(rates, forKey: "autonomyRates")
+    }
+
+    /// Vitesse attendue à une heure donnée (%/h) : apprise, sinon déduite de l'autre mode ou des heures voisines
+    private func rate(hour: Int, low: Bool) -> Double {
+        let m = low ? 1 : 0, o = 1 - m
+        if rates[m][hour] > 0 { return rates[m][hour] }
+        // Économie d'énergie : environ 30 % de consommation en moins que le mode normal
+        if rates[o][hour] > 0 { return rates[o][hour] * (low ? 0.7 : 1 / 0.7) }
+        for dist in 1...12 {
+            for hh in [(hour + dist) % 24, (hour - dist + 24) % 24] where rates[m][hh] > 0 {
+                return rates[m][hh]
+            }
+        }
+        // Aucune mesure encore : valeurs moyennes d'un iPhone (nuit très économe)
+        let night = hour < 7 || hour >= 23
+        return (night ? 1.2 : 7) * (low ? 0.7 : 1)
+    }
+
+    /// Pourcentage, date d'extinction prévue, et si le téléphone charge. nil : batterie inconnue.
+    func estimate(level: Int, state: String, step: Int, appleMinutes: Int?) -> (level: Int, end: Date?, charging: Bool)? {
+        guard level >= 0 else { return nil }
+        if state != "unplugged" { return (level, nil, true) }
+        let now = Date()
+        // Pourcentage réel : avec des paliers de 5 %, il vient de franchir le palier (haut de la tranche) puis a baissé
+        var pct = Double(level)
+        if step > 1, let a = anchor, Int(a.level) == level {
+            let r = recent?.rate ?? rate(hour: Calendar.current.component(.hour, from: now), low: low)
+            pct = max(Double(level) - Double(step) / 2, Double(level) + Double(step) / 2 - r * now.timeIntervalSince(a.at) / 3600)
+        }
+        // Mesure d'Apple (puce de la batterie) : rythme du moment
+        var ratio = 1.0
+        let hourNow = Calendar.current.component(.hour, from: now)
+        let learned = rate(hour: hourNow, low: low)
+        if let m = appleMinutes, m > 0, m < 6000 {
+            ratio = (pct / (Double(m) / 60)) / learned
+        } else if let r = recent, now.timeIntervalSince(r.at) < 3 * 3600 {
+            ratio = r.rate / learned
+        }
+        ratio = min(3, max(0.33, ratio))
+        // Intégration par pas de 5 minutes ; le rythme du moment s'efface en 2 heures au profit des habitudes
+        var left = pct, t = now
+        let stepSec: TimeInterval = 300
+        let cal = Calendar.current
+        while left > 0 && t.timeIntervalSince(now) < 4 * 86400 {
+            let elapsed = t.timeIntervalSince(now) / 3600
+            let k = 1 + (ratio - 1) * max(0, 1 - elapsed / 2)
+            let r = rate(hour: cal.component(.hour, from: t), low: low) * k
+            let used = r * stepSec / 3600
+            if used >= left { t = t.addingTimeInterval(stepSec * left / used); left = 0; break }
+            left -= used
+            t = t.addingTimeInterval(stepSec)
+        }
+        // Arrondi à 5 minutes : l'activité en direct n'est mise à jour que si la prévision bouge vraiment
+        let rounded = Date(timeIntervalSince1970: (t.timeIntervalSince1970 / 300).rounded() * 300)
+        return (Int(pct.rounded()), rounded, false)
+    }
+}

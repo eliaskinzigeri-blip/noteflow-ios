@@ -34,7 +34,10 @@ final class Battery {
         UIDevice.current.isBatteryMonitoringEnabled = true
         let names = [UIDevice.batteryLevelDidChangeNotification, UIDevice.batteryStateDidChangeNotification]
         observers = names.map { name in
-            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in self?.report() }
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                self?.report()
+                Routine.shared.refresh()  // autonomie à jour dans l'activité en direct
+            }
         }
         // Envoi régulier, même sans changement : en charge toutes les 5 minutes, sinon toutes les 15
         timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
@@ -56,13 +59,8 @@ final class Battery {
         // donne le pourcentage exact quand iOS laisse l'app la lire
         let smart = Battery.smartLevel()
         let level = smart ?? Battery.exactLevel() ?? Int((device.batteryLevel * 100).rounded())
-        let state: String
-        switch device.batteryState {
-        case .charging: state = "charging"
-        case .full: state = "full"
-        case .unplugged: state = "unplugged"
-        default: state = "unknown"
-        }
+        let state = Battery.stateName(device.batteryState)
+        Autonomy.shared.sample(level: level, state: state, step: smart != nil ? 1 : 5)
         if !force, let l = last, l.level == level, l.state == state, Date().timeIntervalSince(l.at) < 600 { done?(); return }
         last = (level, state, Date())
         var parts = URLComponents(string: endpoint)!
@@ -87,9 +85,60 @@ final class Battery {
         }.resume()
     }
 
+    static func stateName(_ s: UIDevice.BatteryState) -> String {
+        switch s {
+        case .charging: return "charging"
+        case .full: return "full"
+        case .unplugged: return "unplugged"
+        default: return "unknown"
+        }
+    }
+
+    /// Batterie pour l'activité en direct : pourcentage, extinction prévue (nil en charge), en charge ou non.
+    func autonomy() -> (level: Int, end: Date?, charging: Bool)? {
+        let device = UIDevice.current
+        device.isBatteryMonitoringEnabled = true
+        guard device.batteryLevel >= 0 else { return nil }
+        let smart = Battery.smartLevel()
+        let level = smart ?? Battery.exactLevel() ?? Int((device.batteryLevel * 100).rounded())
+        let state = Battery.stateName(device.batteryState)
+        if state == "unknown" { return nil }
+        return Autonomy.shared.estimate(level: level, state: state, step: smart != nil ? 1 : 5, appleMinutes: Battery.appleMinutes())
+    }
+
+    /// Temps restant calculé par Apple (minutes), s'il est lisible : « Time to Empty » d'IOPowerSources, ou moyenne
+    /// de la puce de la batterie (AvgTimeToEmpty). iOS le cache souvent aux apps : nil.
+    static func appleMinutes() -> Int? {
+        if let d = smartProps() {
+            for k in ["AvgTimeToEmpty", "TimeRemaining"] {
+                if let m = d[k] as? Int, m > 0, m < 6000 { return m }
+            }
+        }
+        if let d = psDescription(), let m = d["Time to Empty"] as? Int, m > 0, m < 6000 { return m }
+        return nil
+    }
+
+    /// Description de la batterie interne dans IOPowerSources
+    private static func psDescription() -> [String: Any]? {
+        typealias Info = @convention(c) () -> Unmanaged<CFTypeRef>?
+        typealias List = @convention(c) (CFTypeRef) -> Unmanaged<CFArray>?
+        typealias Desc = @convention(c) (CFTypeRef, CFTypeRef) -> Unmanaged<CFDictionary>?
+        guard let lib = dlopen("/System/Library/Frameworks/IOKit.framework/IOKit", RTLD_LAZY) else { return nil }
+        defer { dlclose(lib) }
+        guard let i = dlsym(lib, "IOPSCopyPowerSourcesInfo"), let l = dlsym(lib, "IOPSCopyPowerSourcesList"),
+              let g = dlsym(lib, "IOPSGetPowerSourceDescription") else { return nil }
+        guard let blob = unsafeBitCast(i, to: Info.self)()?.takeRetainedValue(),
+              let listCF = unsafeBitCast(l, to: List.self)(blob)?.takeRetainedValue() else { return nil }
+        for src in (listCF as NSArray) as [AnyObject] {
+            if let d = unsafeBitCast(g, to: Desc.self)(blob, src)?.takeUnretainedValue(),
+               let desc = (d as NSDictionary) as? [String: Any], desc["Current Capacity"] != nil { return desc }
+        }
+        return nil
+    }
+
     /// Pourcentage exact lu sur la puce de la batterie (service IOKit « AppleSmartBattery », comme les applis de
     /// diagnostic). iOS peut refuser cette lecture à une app normale : on renvoie alors nil, sans erreur.
-    static func smartLevel() -> Int? {
+    static func smartProps() -> [String: Any]? {
         typealias Matching = @convention(c) (UnsafePointer<CChar>) -> Unmanaged<CFMutableDictionary>?
         typealias GetService = @convention(c) (UInt32, Unmanaged<CFDictionary>?) -> UInt32
         typealias Props = @convention(c) (UInt32, UnsafeMutablePointer<Unmanaged<CFMutableDictionary>?>, CFAllocator?, UInt32) -> Int32
@@ -110,6 +159,11 @@ final class Battery {
         var out: Unmanaged<CFMutableDictionary>?
         guard props(service, &out, nil, 0) == 0, let cf = out?.takeRetainedValue(),
               let dict = (cf as NSDictionary) as? [String: Any] else { return nil }
+        return dict
+    }
+
+    static func smartLevel() -> Int? {
+        guard let dict = smartProps() else { return nil }
         // Sur iPhone, CurrentCapacity est déjà en pourcentage (MaxCapacity = 100) ; sinon rapport des capacités brutes
         if let cur = dict["CurrentCapacity"] as? Int, let max = dict["MaxCapacity"] as? Int, max == 100, (0...100).contains(cur) { return cur }
         if let cur = dict["AppleRawCurrentCapacity"] as? Int, let max = dict["AppleRawMaxCapacity"] as? Int, max > 0 {

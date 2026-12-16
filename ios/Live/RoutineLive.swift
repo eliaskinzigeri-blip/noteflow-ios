@@ -63,6 +63,7 @@ struct RoutineLive: Widget {
                             if let line = s.lines?.first { Text(line).font(.caption).lineLimit(1) }
                             else if !s.detail.isEmpty { Text(s.detail).font(.caption).foregroundStyle(NF.soft).lineLimit(1) }
                             if !s.next.isEmpty { Text(s.next).font(.caption2).foregroundStyle(NF.soft).lineLimit(1) }
+                            BatteryLine(state: s)
                         }
                     }
                 }
@@ -195,14 +196,50 @@ struct Track: View {
     }
 }
 
+/// Batterie : « 67 % · encore 5 h 40 · s'éteint vers 23:10 » (le temps restant défile tout seul), ou « en charge »
+struct BatteryLine: View {
+    let state: RoutineAttributes.ContentState
+
+    var body: some View {
+        if let level = state.battery {
+            HStack(spacing: 4) {
+                Image(systemName: symbol(level)).foregroundStyle(color(level))
+                if state.charging == true {
+                    Text("\(level) % · en charge")
+                } else if let end = state.batteryEnd, end > Date() {
+                    Text("\(level) % · encore ") + Text(end, style: .relative) + Text(" · vers ") + Text(end, style: .time)
+                } else {
+                    Text("\(level) %")
+                }
+            }
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+        }
+    }
+
+    private func symbol(_ l: Int) -> String {
+        if state.charging == true { return "battery.100percent.bolt" }
+        return l >= 88 ? "battery.100percent" : l >= 63 ? "battery.75percent" : l >= 38 ? "battery.50percent" : l >= 13 ? "battery.25percent" : "battery.0percent"
+    }
+
+    private func color(_ l: Int) -> Color {
+        state.charging == true ? .green : l <= 20 ? .red : l <= 35 ? .orange : .white
+    }
+}
+
 struct LockScreenView: View {
     let state: RoutineAttributes.ContentState
 
     var body: some View {
-        if state.stop == true { stopView }
-        else if state.turn != nil { turnView }
-        else if state.travel { travel }
-        else { step }
+        VStack(alignment: .leading, spacing: 6) {
+            if state.stop == true { stopView }
+            else if state.turn != nil { turnView }
+            else if state.travel { travel }
+            else { step }
+            if state.turn == nil && state.stop != true { BatteryLine(state: state) }
+        }
     }
 
     /// Comme Plans : à moins de 100 m d'un virage, la flèche, les mètres qui baissent et la rue où tourner.

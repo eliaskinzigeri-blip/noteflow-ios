@@ -660,7 +660,12 @@ final class Routine: NSObject, CLLocationManagerDelegate {
         return (s.title, body)
     }
 
-    private func show(_ state: RoutineAttributes.ContentState, day: String) {
+    private func show(_ base: RoutineAttributes.ContentState, day: String) {
+        // Autonomie de la batterie (Autonomy.swift), sur toutes les étapes
+        var state = base
+        if let b = Battery.shared.autonomy() {
+            state.battery = b.level; state.batteryEnd = b.end; state.charging = b.charging
+        }
         // Pertinence : le guidage et les alertes passent devant les autres activités (Dynamic Island, écran verrouillé)
         let content = ActivityContent(state: state, staleDate: nil,
                                       relevanceScore: state.turn != nil || state.stop == true ? 100 : (state.travel ? 50 : 10))

@@ -29,6 +29,10 @@ struct RoutineAttributes: ActivityAttributes {
         var turnMeters: Double? = nil
         var stop: Bool? = nil
         var alertId: String? = nil
+        // Batterie : pourcentage, extinction prévue (heure à laquelle l'iPhone s'éteint), en charge
+        var battery: Int? = nil
+        var batteryEnd: Date? = nil
+        var charging: Bool? = nil
     }
 
     var day: String
