@@ -17,12 +17,12 @@
       "category": "education",
       "versions": [
         {
-          "version": "1.0.57",
-          "buildVersion": "57",
-          "date": "2026-12-16T17:02:53Z",
-          "localizedDescription": "Conseils de recharge : vitesse mesurée par la prise (et énergie apprise par %), plus le chargeur annoncé",
-          "downloadURL": "https://github.com/eliaskinzigeri-blip/noteflow-ios/releases/download/v1.0.57/NoteFlow.ipa",
-          "size": 856301,
+          "version": "1.0.58",
+          "buildVersion": "58",
+          "date": "2026-12-16T17:16:11Z",
+          "localizedDescription": "Correction : l'app se fermait au lancement (la batterie redemandait la routine pendant son démarrage)",
+          "downloadURL": "https://github.com/eliaskinzigeri-blip/noteflow-ios/releases/download/v1.0.58/NoteFlow.ipa",
+          "size": 857016,
           "minOSVersion": "17.0"
         }
       ],
