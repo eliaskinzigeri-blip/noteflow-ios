@@ -60,6 +60,24 @@ final class BatteryAdvice {
         return (bed!, leave)
     }
 
+    /// Nuit de la routine (du coucher au réveil), sinon de 22h à 7h : aucune notification batterie
+    static func asleep(_ now: Date = Date()) -> Bool {
+        if let plan = Routine.shared.current {
+            for (i, day) in plan.days.enumerated() {
+                guard let midnight = PlanClock.midnight(day.day), let b = day.bed else { continue }
+                let bed = midnight.addingTimeInterval(b * 60)
+                // Réveil : celui du lendemain dans la routine, sinon 7h le lendemain
+                var wake = midnight.addingTimeInterval(86400 + 7 * 3600)
+                if i + 1 < plan.days.count, let next = PlanClock.midnight(plan.days[i + 1].day), let w = plan.days[i + 1].wake {
+                    wake = next.addingTimeInterval(w * 60)
+                }
+                if now >= bed.addingTimeInterval(-15 * 60) && now < wake { return true }
+            }
+        }
+        let h = Calendar.current.component(.hour, from: now)
+        return h >= 22 || h < 7
+    }
+
     /// Minutes de charge pour gagner `pct` % : puissance du chargeur (W) et énergie à la prise pour 1 % (≈ 0,2 Wh
     /// mesurés sur ton iPhone à 80 % d'état ; moins il reste de capacité, moins il en faut)
     private func chargeMinutes(_ pct: Double) -> Int {
@@ -74,7 +92,7 @@ final class BatteryAdvice {
         guard now.timeIntervalSince(checkedAt) > 120 else { return }
         checkedAt = now
         let hour = Calendar.current.component(.hour, from: now)
-        guard hour >= 6 else { return }  // pas de notification la nuit
+        guard hour >= 6, !BatteryAdvice.asleep(now) else { return }  // pas de notification la nuit
         let (bed, leave) = moments(now: now)
         let f = Autonomy.shared.forecast(level: level, step: step, appleMinutes: appleMinutes)
         let pct = Int(f.pct.rounded())

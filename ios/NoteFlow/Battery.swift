@@ -89,7 +89,8 @@ final class Battery {
         if state != "unplugged", thermal == .serious || thermal == .critical {
             parts.queryItems?.append(URLQueryItem(name: "th", value: thermal == .critical ? "critical" : "serious"))
             let lastHot = d.double(forKey: "hotNotified")
-            if Date().timeIntervalSince1970 - lastHot > 1800 {
+            // La nuit (du coucher au réveil), la prise se met en pause sans notification
+            if Date().timeIntervalSince1970 - lastHot > 1800, !BatteryAdvice.asleep() {
                 d.set(Date().timeIntervalSince1970, forKey: "hotNotified")
                 Reminders.shared.post(id: "battery-hot", title: "🌡️ iPhone trop chaud",
                                       body: "La charge se met en pause \(thermal == .critical ? 30 : 20) minutes pour protéger la batterie. Enlève la coque ou éloigne-le de la chaleur.",
