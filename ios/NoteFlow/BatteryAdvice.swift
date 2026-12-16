@@ -1,0 +1,117 @@
+import Foundation
+
+/// Conseils batterie, en notification (au plus une fois par jour chacun) :
+/// 1. « Tu ne tiendras pas jusqu'au coucher » : extinction prévue avant l'heure du coucher de la routine, avec le temps
+///    de recharge qu'il faut (d'après la puissance du chargeur) ;
+/// 2. « Active l'économie d'énergie » : quand elle suffit pour tenir jusqu'au coucher (proposée seulement dans ce cas) ;
+/// 3. avant de partir (premier trajet de la journée) : « OK pour la journée » ou « Prends ton chargeur ».
+final class BatteryAdvice {
+    static let shared = BatteryAdvice()
+
+    private let d = UserDefaults.standard
+    private var checkedAt = Date.distantPast
+
+    private init() {}
+
+    private static let dayKey: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+
+    private func clock(_ date: Date) -> String {
+        let c = Calendar.current.dateComponents([.hour, .minute], from: date)
+        return String(format: "%dh%02d", c.hour ?? 0, c.minute ?? 0)
+    }
+
+    /// Déjà envoyée aujourd'hui ?
+    private func once(_ id: String) -> Bool {
+        let today = BatteryAdvice.dayKey.string(from: Date())
+        if d.string(forKey: "advice-\(id)") == today { return false }
+        d.set(today, forKey: "advice-\(id)")
+        return true
+    }
+
+    /// Coucher à venir (routine), sinon 22h ; et premier trajet du jour s'il n'est pas encore parti
+    private func moments(now: Date) -> (bed: Date, leave: Date?) {
+        var bed: Date?
+        var leave: Date?
+        if let plan = Routine.shared.current {
+            for day in plan.days {
+                guard let midnight = PlanClock.midnight(day.day) else { continue }
+                if bed == nil, let b = day.bed {
+                    let t = midnight.addingTimeInterval(b * 60)
+                    if t > now { bed = t }
+                }
+                if Calendar.current.isDate(midnight, inSameDayAs: now),
+                   let first = day.steps.filter({ $0.travel }).min(by: { $0.start < $1.start }) {
+                    let t = midnight.addingTimeInterval(first.start * 60)
+                    if t > now { leave = t }
+                }
+            }
+        }
+        if bed == nil {
+            var c = Calendar.current.dateComponents([.year, .month, .day], from: now)
+            c.hour = 22
+            let t = Calendar.current.date(from: c) ?? now
+            bed = t > now ? t : t.addingTimeInterval(86400)
+        }
+        return (bed!, leave)
+    }
+
+    /// Minutes de charge pour gagner `pct` % : puissance du chargeur (W) et énergie à la prise pour 1 % (≈ 0,2 Wh
+    /// mesurés sur ton iPhone à 80 % d'état ; moins il reste de capacité, moins il en faut)
+    private func chargeMinutes(_ pct: Double) -> Int {
+        let saved = d.integer(forKey: "adapterW")
+        let w = max(5, min(27, Double(saved == 0 ? 20 : saved)))
+        let perMin = w / 60 / (0.25 * Battery.health())
+        return max(5, Int((pct / perMin / 5).rounded(.up)) * 5)
+    }
+
+    func check(level: Int, state: String, step: Int, appleMinutes: Int?) {
+        let now = Date()
+        guard now.timeIntervalSince(checkedAt) > 120 else { return }
+        checkedAt = now
+        let hour = Calendar.current.component(.hour, from: now)
+        guard hour >= 6 else { return }  // pas de notification la nuit
+        let (bed, leave) = moments(now: now)
+        let f = Autonomy.shared.forecast(level: level, step: step, appleMinutes: appleMinutes)
+        let pct = Int(f.pct.rounded())
+
+        // 3. Avant de partir : 20 minutes avant le premier trajet de la journée
+        if let leave, leave.timeIntervalSince(now) <= 20 * 60, once("leave") {
+            if f.end >= bed {
+                Reminders.shared.post(id: "battery-leave", title: "🔋 OK pour la journée",
+                                      body: "\(pct) % : tu tiens jusqu’au coucher (\(clock(bed))), extinction prévue vers \(clock(f.end)).", url: "#/charge")
+            } else if !f.low && f.endLow >= bed {
+                Reminders.shared.post(id: "battery-leave", title: "🔋 Juste pour la journée",
+                                      body: "\(pct) % : extinction vers \(clock(f.end)), avant ton coucher. Avec l’économie d’énergie, tu tiens jusqu’au soir.", url: "#/charge")
+            } else {
+                let need = Autonomy.shared.used(until: bed, ratio: f.ratio) - f.pct + 5
+                Reminders.shared.post(id: "battery-leave", title: "⚠️ Prends ton chargeur",
+                                      body: "\(pct) % : à ce rythme, ton iPhone s’éteint vers \(clock(f.end)), avant ton coucher (\(clock(bed))). Il manque environ \(chargeMinutes(need)) min de charge.",
+                                      url: "#/charge")
+            }
+            return
+        }
+
+        // 1 et 2 : seulement débranché, et si l'extinction tombe avant le coucher (marge de 10 minutes)
+        guard state == "unplugged", f.end < bed.addingTimeInterval(-600), bed.timeIntervalSince(now) > 30 * 60 else { return }
+        if !f.low && f.endLow >= bed {
+            if once("eco") {
+                Reminders.shared.post(id: "battery-eco", title: "🔋 Active l’économie d’énergie",
+                                      body: "Sinon ton iPhone s’éteint vers \(clock(f.end)), avant ton coucher (\(clock(bed))). Avec, tu tiens jusqu’au soir.",
+                                      url: "#/charge")
+            }
+            return
+        }
+        // Deuxième alerte sous 20 % si ça ne suffit toujours pas
+        guard once("short") || (level <= 20 && once("short20")) else { return }
+        let need = Autonomy.shared.used(until: bed, ratio: f.ratio) - f.pct + 5
+        let eco = f.low ? "" : " L’économie d’énergie ne suffira pas."
+        Reminders.shared.post(id: "battery-short", title: "🔋 Tu ne tiendras pas jusqu’au coucher",
+                              body: "\(pct) % : extinction prévue vers \(clock(f.end)), coucher à \(clock(bed)). Recharge environ \(chargeMinutes(need)) min.\(eco)",
+                              url: "#/charge")
+    }
+}

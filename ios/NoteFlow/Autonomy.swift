@@ -95,10 +95,17 @@ final class Autonomy {
         return (night ? 1.2 : 7) * (low ? 0.7 : 1) / Battery.health()
     }
 
-    /// Pourcentage, date d'extinction prévue, et si le téléphone charge. nil : batterie inconnue.
-    func estimate(level: Int, state: String, step: Int, appleMinutes: Int?) -> (level: Int, end: Date?, charging: Bool)? {
-        guard level >= 0 else { return nil }
-        if state != "unplugged" { return (level, nil, true) }
+    /// Prévision : pourcentage réel, extinction prévue (mode actuel, et avec l'économie d'énergie), rythme du moment.
+    struct Forecast {
+        let pct: Double
+        let end: Date
+        let endLow: Date       // si l'économie d'énergie était activée
+        let ratio: Double
+        let low: Bool
+    }
+
+    /// Prévision comme si l'iPhone était débranché maintenant (`level` : pourcentage reçu, `step` : 1 exact, 5 arrondi).
+    func forecast(level: Int, step: Int, appleMinutes: Int?) -> Forecast {
         let now = Date()
         // Pourcentage réel : avec des paliers de 5 %, il vient de franchir le palier (haut de la tranche) puis a baissé
         var pct = Double(level)
@@ -106,40 +113,59 @@ final class Autonomy {
             let r = recent?.rate ?? rate(hour: Calendar.current.component(.hour, from: now), low: low)
             pct = max(Double(level) - Double(step) / 2, Double(level) + Double(step) / 2 - r * now.timeIntervalSince(a.at) / 3600)
         }
-        // Mesure d'Apple (puce de la batterie) : rythme du moment
+        // Rythme du moment : mesure d'Apple (puce de la batterie) si lisible, sinon la dernière baisse mesurée
         var ratio = 1.0
-        let hourNow = Calendar.current.component(.hour, from: now)
-        let learned = rate(hour: hourNow, low: low)
+        let learned = rate(hour: Calendar.current.component(.hour, from: now), low: low)
         if let m = appleMinutes, m > 0, m < 6000 {
             ratio = (pct / (Double(m) / 60)) / learned
         } else if let r = recent, now.timeIntervalSince(r.at) < 3 * 3600 {
             ratio = r.rate / learned
         }
         ratio = min(3, max(0.33, ratio))
-        // Intégration par pas de 5 minutes ; le rythme du moment s'efface en 2 heures au profit des habitudes
-        var left = pct, t = now
+        return Forecast(pct: pct, end: project(pct, low: low, ratio: ratio), endLow: project(pct, low: true, ratio: ratio), ratio: ratio, low: low)
+    }
+
+    /// Pourcentage consommé d'ici `until` (mode actuel), pour savoir combien recharger
+    func used(until: Date, ratio: Double) -> Double {
+        var used = 0.0, t = Date()
+        let start = t
+        while t < until {
+            let next = min(until, t.addingTimeInterval(300))
+            used += rateAt(t, start: start, low: low, ratio: ratio) * next.timeIntervalSince(t) / 3600
+            t = next
+        }
+        return used
+    }
+
+    /// Vitesse à l'instant `t` : habitudes de cette heure, rythme du moment qui s'efface en 2 heures
+    private func rateAt(_ t: Date, start: Date, low: Bool, ratio: Double) -> Double {
+        let elapsed = t.timeIntervalSince(start) / 3600
+        let k = 1 + (ratio - 1) * max(0, 1 - elapsed / 2)
+        return rate(hour: Calendar.current.component(.hour, from: t), low: low) * k
+    }
+
+    /// Heure d'extinction en partant de `pct` maintenant
+    private func project(_ pct: Double, low: Bool, ratio: Double) -> Date {
+        let now = Date()
+        // Batterie usée : sous quelques %, la tension s'écroule et l'iPhone s'éteint avant 0 % ; plus l'état est bas, plus tôt
+        let cutoff = max(0, min(4, (1 - Battery.health()) * 15))
+        var left = pct - cutoff, t = now
         let stepSec: TimeInterval = 300
-        let cal = Calendar.current
         while left > 0 && t.timeIntervalSince(now) < 4 * 86400 {
-            let elapsed = t.timeIntervalSince(now) / 3600
-            let k = 1 + (ratio - 1) * max(0, 1 - elapsed / 2)
-            let r = rate(hour: cal.component(.hour, from: t), low: low) * k
-            let used = r * stepSec / 3600
-            if used >= left { t = t.addingTimeInterval(stepSec * left / used); left = 0; break }
+            let used = rateAt(t, start: now, low: low, ratio: ratio) * stepSec / 3600
+            if used >= left { t = t.addingTimeInterval(stepSec * left / used); break }
             left -= used
             t = t.addingTimeInterval(stepSec)
         }
-        // Batterie usée : sous 5 %, la tension s'écroule et l'iPhone s'éteint avant 0 % ; plus l'état est bas, plus tôt
-        let wear = 1 - Battery.health()
-        let cutoff = max(0, min(4, wear * 15))
-        if cutoff > 0, t > now {
-            let usedTotal = pct - left
-            if usedTotal > 0, pct > cutoff {
-                t = now.addingTimeInterval(t.timeIntervalSince(now) * (pct - cutoff) / usedTotal)
-            }
-        }
         // Arrondi à 5 minutes : l'activité en direct n'est mise à jour que si la prévision bouge vraiment
-        let rounded = Date(timeIntervalSince1970: (t.timeIntervalSince1970 / 300).rounded() * 300)
-        return (Int(pct.rounded()), rounded, false)
+        return Date(timeIntervalSince1970: (t.timeIntervalSince1970 / 300).rounded() * 300)
+    }
+
+    /// Pourcentage, date d'extinction prévue, et si le téléphone charge. nil : batterie inconnue.
+    func estimate(level: Int, state: String, step: Int, appleMinutes: Int?) -> (level: Int, end: Date?, charging: Bool)? {
+        guard level >= 0 else { return nil }
+        if state != "unplugged" { return (level, nil, true) }
+        let f = forecast(level: level, step: step, appleMinutes: appleMinutes)
+        return (Int(f.pct.rounded()), f.end, false)
     }
 }

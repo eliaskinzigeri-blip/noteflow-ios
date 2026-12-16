@@ -1,5 +1,6 @@
 import Foundation
 import UIKit
+import WidgetKit
 
 /// Recharge intelligente : l'app envoie elle-même le pourcentage de l'iPhone, son état (en charge, pleine,
 /// débranché) et, si iOS la donne, la puissance du chargeur à la fonction « noteflow-charge » (avec la clé secrète de
@@ -24,6 +25,8 @@ final class Battery {
     func link(_ key: String) {
         guard key.count >= 20 else { return }
         if key != self.key { d.set(key, forKey: "chargeKey"); last = nil }
+        // Pour le widget et le bouton « Charge rapide » du Centre de contrôle (extension)
+        if SharedStore.defaults.string(forKey: "chargeKey") != key { SharedStore.defaults.set(key, forKey: "chargeKey") }
         start()
         report()
     }
@@ -32,8 +35,13 @@ final class Battery {
     func start() {
         guard observers.isEmpty else { return }
         UIDevice.current.isBatteryMonitoringEnabled = true
+        if !key.isEmpty, SharedStore.defaults.string(forKey: "chargeKey") != key { SharedStore.defaults.set(key, forKey: "chargeKey") }
+        // Téléphone qui chauffe pendant la charge : le serveur met la prise en pause
+        observers.append(NotificationCenter.default.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.report(force: true)
+        })
         let names = [UIDevice.batteryLevelDidChangeNotification, UIDevice.batteryStateDidChangeNotification]
-        observers = names.map { name in
+        observers += names.map { name in
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 self?.report()
                 Routine.shared.refresh()  // autonomie à jour dans l'activité en direct
@@ -72,17 +80,76 @@ final class Battery {
         parts.queryItems?.append(URLQueryItem(name: smart != nil ? "src" : "r", value: smart != nil ? "smart" : "5"))
         if state == "charging" || state == "full", let w = Battery.adapterWatts() {
             parts.queryItems?.append(URLQueryItem(name: "w", value: String(w)))
+            d.set(w, forKey: "adapterW")
+        }
+        // Usure (si iOS laisse lire la puce) et chaleur pendant la charge
+        if let h = Battery.healthRead() { parts.queryItems?.append(URLQueryItem(name: "h", value: String(Int((h * 100).rounded())))) }
+        if let c = Battery.smartProps()?["CycleCount"] as? Int, c > 0 { parts.queryItems?.append(URLQueryItem(name: "c", value: String(c))) }
+        let thermal = ProcessInfo.processInfo.thermalState
+        if state != "unplugged", thermal == .serious || thermal == .critical {
+            parts.queryItems?.append(URLQueryItem(name: "th", value: thermal == .critical ? "critical" : "serious"))
+            let lastHot = d.double(forKey: "hotNotified")
+            if Date().timeIntervalSince1970 - lastHot > 1800 {
+                d.set(Date().timeIntervalSince1970, forKey: "hotNotified")
+                Reminders.shared.post(id: "battery-hot", title: "🌡️ iPhone trop chaud",
+                                      body: "La charge se met en pause \(thermal == .critical ? 30 : 20) minutes pour protéger la batterie. Enlève la coque ou éloigne-le de la chaleur.",
+                                      url: "#/charge")
+            }
         }
         guard let url = parts.url else { done?(); return }
         // Tâche d'arrière-plan : l'envoi va au bout même si l'app part en arrière-plan juste après
         var task = UIBackgroundTaskIdentifier.invalid
         task = UIApplication.shared.beginBackgroundTask { UIApplication.shared.endBackgroundTask(task) }
-        URLSession.shared.dataTask(with: url) { _, _, _ in
+        URLSession.shared.dataTask(with: url) { [weak self] _, _, _ in
             DispatchQueue.main.async {
+                self?.fetchStatus(force: state != self?.lastStatusState)
                 UIApplication.shared.endBackgroundTask(task)
                 done?()
             }
         }.resume()
+    }
+
+    // MARK: Widget et bouton du Centre de contrôle
+
+    private var statusAt = Date.distantPast
+    private var lastStatusState = ""
+    private var plug: (on: Bool?, plan: String?, boost: Int?, hot: Bool?) = (nil, nil, nil, nil)
+    private var lastSnap: BatterySnapshot?
+
+    /// État de la prise (allumée, plan, charge rapide, pause chaleur) : au plus toutes les 10 minutes, sauf changement
+    private func fetchStatus(force: Bool) {
+        let k = key
+        guard k.count >= 20, force || Date().timeIntervalSince(statusAt) > 600 else { return }
+        statusAt = Date()
+        lastStatusState = Battery.stateName(UIDevice.current.batteryState)
+        var parts = URLComponents(string: endpoint)!
+        parts.queryItems = [URLQueryItem(name: "q", value: "status"), URLQueryItem(name: "k", value: k)]
+        guard let url = parts.url else { return }
+        URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
+            guard let data, let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.plug = (obj["plugOn"] as? Bool, (obj["plan"] as? [String: Any])?["reason"] as? String,
+                             (obj["boost"] as? [String: Any])?["target"] as? Int, obj["hot"] is NSNumber ? true : nil)
+                _ = self.autonomy()
+            }
+        }.resume()
+    }
+
+    /// Écrit la batterie pour le widget, et le recharge si quelque chose de visible a changé
+    private func share(level: Int, end: Date?, charging: Bool) {
+        let s = BatterySnapshot(level: level, end: end, charging: charging, lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled,
+                                plugOn: plug.on, plan: plug.plan, boost: plug.boost, hot: plug.hot, at: Date())
+        let o = lastSnap
+        let moved = o == nil || o!.level != s.level || o!.charging != s.charging || o!.lowPower != s.lowPower || o!.plugOn != s.plugOn
+            || o!.plan != s.plan || o!.boost != s.boost || o!.hot != s.hot
+            || abs((o!.end ?? .distantPast).timeIntervalSince(s.end ?? .distantPast)) >= 600
+        BatteryShared.save(s)
+        if moved {
+            lastSnap = s
+            WidgetCenter.shared.reloadTimelines(ofKind: BatteryShared.widgetKind)
+            if #available(iOS 18.0, *) { ControlCenter.shared.reloadControls(ofKind: "com.noteflow.app.control.boost") }
+        }
     }
 
     static func stateName(_ s: UIDevice.BatteryState) -> String {
@@ -103,12 +170,19 @@ final class Battery {
         let level = smart ?? Battery.exactLevel() ?? Int((device.batteryLevel * 100).rounded())
         let state = Battery.stateName(device.batteryState)
         if state == "unknown" { return nil }
-        return Autonomy.shared.estimate(level: level, state: state, step: smart != nil ? 1 : 5, appleMinutes: Battery.appleMinutes())
+        let step = smart != nil ? 1 : 5
+        let apple = Battery.appleMinutes()
+        guard let e = Autonomy.shared.estimate(level: level, state: state, step: step, appleMinutes: apple) else { return nil }
+        share(level: e.level, end: e.end, charging: e.charging)
+        BatteryAdvice.shared.check(level: level, state: state, step: step, appleMinutes: apple)
+        return e
     }
 
     /// État de la batterie (Réglages › Batterie › État), de 0,5 à 1 : lu sur la puce si iOS le permet (capacité
     /// maximale réelle / capacité d'origine), sinon 80 % (état de ton iPhone).
-    static func health() -> Double {
+    static func health() -> Double { healthRead() ?? 0.8 }
+
+    static func healthRead() -> Double? {
         if let d = smartProps() {
             if let p = d["MaximumCapacityPercent"] as? Int, (50...100).contains(p) { return Double(p) / 100 }
             if let m = (d["NominalChargeCapacity"] as? Int) ?? (d["AppleRawMaxCapacity"] as? Int),
@@ -117,7 +191,7 @@ final class Battery {
                 if h >= 0.5 && h <= 1.05 { return min(1, h) }
             }
         }
-        return 0.8
+        return nil
     }
 
     /// Temps restant calculé par Apple (minutes), s'il est lisible : « Time to Empty » d'IOPowerSources, ou moyenne

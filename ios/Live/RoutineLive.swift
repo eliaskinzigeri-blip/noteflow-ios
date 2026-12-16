@@ -7,7 +7,9 @@ struct NoteFlowLiveBundle: WidgetBundle {
     var body: some Widget {
         RoutineLive()
         NextWidget()
+        BatteryWidget()
         if #available(iOS 18.0, *) {
+            BoostControl()
             NextLessonControl()
             NotesControl()
             TasksControl()
