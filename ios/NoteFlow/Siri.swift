@@ -268,6 +268,30 @@ struct ChargeWakeIntent: AppIntent {
     }
 }
 
+/// Charge rapide (app Raccourcis, ou Siri avec un raccourci à ton nom) : demande le pourcentage et l'heure
+struct ChargeBoostIntent: AppIntent {
+    static let title: LocalizedStringResource = "Charge rapide"
+    static let description = IntentDescription("Allume la prise connectée pour avoir un pourcentage précis à l’heure voulue (ou tout de suite).")
+    static let openAppWhenRun = false
+
+    @Parameter(title: "Pourcentage", inclusiveRange: (20, 100), requestValueDialog: "Quel pourcentage veux-tu ?")
+    var percent: Int
+
+    @Parameter(title: "Heure", requestValueDialog: "Pour quelle heure ? (dis « maintenant » pour charger tout de suite)")
+    var time: Date
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        // Heure déjà passée : demain ; à quelques minutes près de maintenant : tout de suite
+        var by: Date? = time
+        let now = Date()
+        if abs(time.timeIntervalSince(now)) < 5 * 60 { by = nil }
+        else if time < now { by = Calendar.current.date(byAdding: .day, value: 1, to: time) }
+        let reason = try await BatteryShared.boost(true, target: percent, by: by)
+        let message = reason ?? "Charge rapide lancée jusqu’à \(percent) %."
+        return .result(dialog: "\(message)")
+    }
+}
+
 struct MenuIntent: AppIntent {
     static let title: LocalizedStringResource = "Menu de la cantine"
     static let description = IntentDescription("Ce qu’on mange à la cantine, d’après les menus publiés sur Pronote.")

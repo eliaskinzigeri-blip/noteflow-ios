@@ -88,28 +88,14 @@ struct FocusControl: ControlWidget {
     }
 }
 
-/// Charge rapide : la prise connectée charge tout de suite jusqu'à l'objectif choisi dans NoteFlow (60, 80 ou 100 %)
+/// Charge rapide : ouvre NoteFlow sur le formulaire (pourcentage précis et heure voulue)
 @available(iOS 18.0, *)
 struct BoostControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
-        StaticControlConfiguration(kind: "com.noteflow.app.control.boost", provider: BoostProvider()) { on in
-            ControlWidgetToggle("Charge rapide", isOn: on, action: BoostIntent()) { isOn in
-                Label(isOn ? "En charge" : "Charger", systemImage: isOn ? "bolt.fill" : "bolt")
-            }
-            .tint(.green)
+        StaticControlConfiguration(kind: "com.noteflow.app.control.boost") {
+            ControlWidgetButton(action: open("charge/boost")) { Label("Charge rapide", systemImage: "bolt.fill") }
         }
         .displayName("Charge rapide")
-        .description("Allume la prise connectée jusqu’à l’objectif de la charge rapide.")
-    }
-}
-
-@available(iOS 18.0, *)
-struct BoostProvider: ControlValueProvider {
-    var previewValue: Bool { false }
-
-    func currentValue() async throws -> Bool {
-        guard let s = BatteryShared.load() else { return false }
-        // Charge rapide finie (objectif atteint) ou relevé trop ancien : éteint
-        return s.boost != nil && Date().timeIntervalSince(s.at) < 6 * 3600 && s.level < (s.boost ?? 100)
+        .description("Charge l’iPhone jusqu’à un pourcentage précis, tout de suite ou pour une heure.")
     }
 }
