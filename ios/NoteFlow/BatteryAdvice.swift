@@ -78,13 +78,18 @@ final class BatteryAdvice {
         return h >= 22 || h < 7
     }
 
-    /// Minutes de charge pour gagner `pct` % : puissance du chargeur (W) et énergie à la prise pour 1 % (≈ 0,2 Wh
-    /// mesurés sur ton iPhone à 80 % d'état ; moins il reste de capacité, moins il en faut)
-    private func chargeMinutes(_ pct: Double) -> Int {
-        let saved = d.integer(forKey: "adapterW")
-        let w = max(5, min(27, Double(saved == 0 ? 20 : saved)))
-        let perMin = w / 60 / (0.25 * Battery.health())
-        return max(5, Int((pct / perMin / 5).rounded(.up)) * 5)
+    /// Minutes de charge pour gagner `pct` % : puissance mesurée par la prise (W) et énergie apprise pour 1 %, comme le
+    /// calcule la recharge intelligente ; sinon le chargeur annoncé par l'iPhone ; au-dessus de 80 %, 2,5 fois moins vite
+    private func chargeMinutes(_ pct: Double, from level: Double) -> Int {
+        let measured = d.double(forKey: "chargeWatts")
+        let saved = Double(d.integer(forKey: "adapterW"))
+        let w = measured > 1 ? measured : max(5, min(27, saved == 0 ? 20 : saved)) * 0.9
+        let e = d.double(forKey: "whPerPct") > 0.05 ? d.double(forKey: "whPerPct") : 0.25 * Battery.health()
+        let perMin = w / 60 / e
+        let low = max(0, min(level + pct, 80) - level)
+        let high = max(0, pct - low)
+        let minutes = low / perMin + high / (perMin * 0.4)
+        return max(5, Int((minutes / 5).rounded(.up)) * 5)
     }
 
     func check(level: Int, state: String, step: Int, appleMinutes: Int?) {
@@ -108,7 +113,7 @@ final class BatteryAdvice {
             } else {
                 let need = Autonomy.shared.used(until: bed, ratio: f.ratio) - f.pct + 5
                 Reminders.shared.post(id: "battery-leave", title: "⚠️ Prends ton chargeur",
-                                      body: "\(pct) % : à ce rythme, ton iPhone s’éteint vers \(clock(f.end)), avant ton coucher (\(clock(bed))). Il manque environ \(chargeMinutes(need)) min de charge.",
+                                      body: "\(pct) % : à ce rythme, ton iPhone s’éteint vers \(clock(f.end)), avant ton coucher (\(clock(bed))). Il manque environ \(chargeMinutes(need, from: f.pct)) min de charge.",
                                       url: "#/charge")
             }
             return
@@ -129,7 +134,7 @@ final class BatteryAdvice {
         let need = Autonomy.shared.used(until: bed, ratio: f.ratio) - f.pct + 5
         let eco = f.low ? "" : " L’économie d’énergie ne suffira pas."
         Reminders.shared.post(id: "battery-short", title: "🔋 Tu ne tiendras pas jusqu’au coucher",
-                              body: "\(pct) % : extinction prévue vers \(clock(f.end)), coucher à \(clock(bed)). Recharge environ \(chargeMinutes(need)) min.\(eco)",
+                              body: "\(pct) % : extinction prévue vers \(clock(f.end)), coucher à \(clock(bed)). Recharge environ \(chargeMinutes(need, from: f.pct)) min.\(eco)",
                               url: "#/charge")
     }
 }

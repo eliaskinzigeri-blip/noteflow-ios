@@ -130,6 +130,9 @@ final class Battery {
             guard let data, let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
             DispatchQueue.main.async {
                 guard let self else { return }
+                // Vitesse de charge mesurée par la prise (W) et énergie apprise pour 1 % : pour les conseils de recharge
+                if let w = obj["watts"] as? Double, w > 1 { self.d.set(w, forKey: "chargeWatts") }
+                if let e = obj["whPerPct"] as? Double, e > 0.05 { self.d.set(e, forKey: "whPerPct") }
                 self.plug = (obj["plugOn"] as? Bool, (obj["plan"] as? [String: Any])?["reason"] as? String,
                              (obj["boost"] as? [String: Any])?["target"] as? Int, obj["hot"] is NSNumber ? true : nil)
                 _ = self.autonomy()
