@@ -39,7 +39,8 @@ final class Battery {
         // Envoi régulier, même sans changement : en charge toutes les 5 minutes, sinon toutes les 15
         timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
             guard let self, let l = self.last else { self?.report(); return }
-            let every: TimeInterval = l.state == "charging" ? 300 : 900
+            // En charge : toutes les 2 minutes, pour que la prise se coupe pile à l'objectif
+            let every: TimeInterval = l.state == "charging" ? 120 : 900
             if Date().timeIntervalSince(l.at) >= every { self.report(force: true) }
         }
     }
@@ -51,9 +52,10 @@ final class Battery {
         let device = UIDevice.current
         device.isBatteryMonitoringEnabled = true
         guard k.count >= 20, device.batteryLevel >= 0 else { done?(); return }
-        // iOS arrondit batteryLevel par tranches de 5 % : la valeur exacte vient d'IOKit quand elle est lisible
-        let exact = Battery.exactLevel()
-        let level = exact ?? Int((device.batteryLevel * 100).rounded())
+        // iOS arrondit batteryLevel (et IOPowerSources) par tranches de 5 % : la puce de la batterie (AppleSmartBattery)
+        // donne le pourcentage exact quand iOS laisse l'app la lire
+        let smart = Battery.smartLevel()
+        let level = smart ?? Battery.exactLevel() ?? Int((device.batteryLevel * 100).rounded())
         let state: String
         switch device.batteryState {
         case .charging: state = "charging"
@@ -68,8 +70,8 @@ final class Battery {
             URLQueryItem(name: "q", value: "battery"), URLQueryItem(name: "k", value: k),
             URLQueryItem(name: "l", value: String(level)), URLQueryItem(name: "s", value: state),
         ]
-        // Valeur arrondie à 5 % : le serveur garde un pourcentage exact récent (raccourci) s'il est proche
-        if exact == nil { parts.queryItems?.append(URLQueryItem(name: "r", value: "5")) }
+        // Source : « smart » = puce de la batterie (exact) ; sinon valeur arrondie à 5 %, que le serveur lit comme une fourchette
+        parts.queryItems?.append(URLQueryItem(name: smart != nil ? "src" : "r", value: smart != nil ? "smart" : "5"))
         if state == "charging" || state == "full", let w = Battery.adapterWatts() {
             parts.queryItems?.append(URLQueryItem(name: "w", value: String(w)))
         }
@@ -83,6 +85,38 @@ final class Battery {
                 done?()
             }
         }.resume()
+    }
+
+    /// Pourcentage exact lu sur la puce de la batterie (service IOKit « AppleSmartBattery », comme les applis de
+    /// diagnostic). iOS peut refuser cette lecture à une app normale : on renvoie alors nil, sans erreur.
+    static func smartLevel() -> Int? {
+        typealias Matching = @convention(c) (UnsafePointer<CChar>) -> Unmanaged<CFMutableDictionary>?
+        typealias GetService = @convention(c) (UInt32, Unmanaged<CFDictionary>?) -> UInt32
+        typealias Props = @convention(c) (UInt32, UnsafeMutablePointer<Unmanaged<CFMutableDictionary>?>, CFAllocator?, UInt32) -> Int32
+        typealias Release = @convention(c) (UInt32) -> Int32
+        guard let lib = dlopen("/System/Library/Frameworks/IOKit.framework/IOKit", RTLD_LAZY) else { return nil }
+        defer { dlclose(lib) }
+        guard let m = dlsym(lib, "IOServiceMatching"), let g = dlsym(lib, "IOServiceGetMatchingService"),
+              let p = dlsym(lib, "IORegistryEntryCreateCFProperties"), let r = dlsym(lib, "IOObjectRelease") else { return nil }
+        let matching = unsafeBitCast(m, to: Matching.self)
+        let getService = unsafeBitCast(g, to: GetService.self)
+        let props = unsafeBitCast(p, to: Props.self)
+        let release = unsafeBitCast(r, to: Release.self)
+        // Le dictionnaire de recherche est « consommé » par IOServiceGetMatchingService : on ne le libère pas
+        guard let match = "AppleSmartBattery".withCString({ matching($0) }) else { return nil }
+        let service = getService(0, Unmanaged<CFDictionary>.fromOpaque(match.toOpaque()))
+        guard service != 0 else { return nil }
+        defer { _ = release(service) }
+        var out: Unmanaged<CFMutableDictionary>?
+        guard props(service, &out, nil, 0) == 0, let cf = out?.takeRetainedValue(),
+              let dict = (cf as NSDictionary) as? [String: Any] else { return nil }
+        // Sur iPhone, CurrentCapacity est déjà en pourcentage (MaxCapacity = 100) ; sinon rapport des capacités brutes
+        if let cur = dict["CurrentCapacity"] as? Int, let max = dict["MaxCapacity"] as? Int, max == 100, (0...100).contains(cur) { return cur }
+        if let cur = dict["AppleRawCurrentCapacity"] as? Int, let max = dict["AppleRawMaxCapacity"] as? Int, max > 0 {
+            let pct = Int((Double(cur) / Double(max) * 100).rounded())
+            if (0...100).contains(pct) { return pct }
+        }
+        return nil
     }
 
     /// Pourcentage exact de la batterie (« Current Capacity » d'IOKit, comme l'affiche la barre d'état). Absent : nil.
