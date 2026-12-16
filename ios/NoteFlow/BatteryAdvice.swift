@@ -13,6 +13,17 @@ final class BatteryAdvice {
 
     private init() {}
 
+    /// Planning enregistré (sans passer par Routine.shared : la routine appelle la batterie pendant son démarrage,
+    /// la redemander ici bloquerait l'app au lancement)
+    private static var planCache: (data: Data, plan: Plan)?
+    static func storedPlan() -> Plan? {
+        guard let data = UserDefaults.standard.data(forKey: "plan") else { return nil }
+        if let c = planCache, c.data == data { return c.plan }
+        guard let p = try? JSONDecoder().decode(Plan.self, from: data) else { return nil }
+        planCache = (data, p)
+        return p
+    }
+
     private static let dayKey: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
@@ -37,7 +48,7 @@ final class BatteryAdvice {
     private func moments(now: Date) -> (bed: Date, leave: Date?) {
         var bed: Date?
         var leave: Date?
-        if let plan = Routine.shared.current {
+        if let plan = BatteryAdvice.storedPlan() {
             for day in plan.days {
                 guard let midnight = PlanClock.midnight(day.day) else { continue }
                 if bed == nil, let b = day.bed {
@@ -62,7 +73,7 @@ final class BatteryAdvice {
 
     /// Nuit de la routine (du coucher au réveil), sinon de 22h à 7h : aucune notification batterie
     static func asleep(_ now: Date = Date()) -> Bool {
-        if let plan = Routine.shared.current {
+        if let plan = BatteryAdvice.storedPlan() {
             for (i, day) in plan.days.enumerated() {
                 guard let midnight = PlanClock.midnight(day.day), let b = day.bed else { continue }
                 let bed = midnight.addingTimeInterval(b * 60)

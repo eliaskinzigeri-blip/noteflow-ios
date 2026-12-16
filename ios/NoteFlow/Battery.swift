@@ -178,7 +178,8 @@ final class Battery {
         let apple = Battery.appleMinutes()
         guard let e = Autonomy.shared.estimate(level: level, state: state, step: step, appleMinutes: apple) else { return nil }
         share(level: e.level, end: e.end, charging: e.charging)
-        BatteryAdvice.shared.check(level: level, state: state, step: step, appleMinutes: apple)
+        // Juste après : autonomy() est appelée pendant le démarrage de la routine (activité en direct)
+        DispatchQueue.main.async { BatteryAdvice.shared.check(level: level, state: state, step: step, appleMinutes: apple) }
         return e
     }
 
