@@ -78,6 +78,10 @@ final class Battery {
         ]
         // Source : « smart » = puce de la batterie (exact) ; sinon valeur arrondie à 5 %, que le serveur lit comme une fourchette
         parts.queryItems?.append(URLQueryItem(name: smart != nil ? "src" : "r", value: smart != nil ? "smart" : "5"))
+        // Débranché : pourcentage précis estimé par l'app (passage du palier + consommation depuis), le serveur le borne
+        if smart == nil, state == "unplugged", let e = Autonomy.shared.exactEstimate(level: level) {
+            parts.queryItems?.append(URLQueryItem(name: "e", value: String(e)))
+        }
         if state == "charging" || state == "full", let w = Battery.adapterWatts() {
             parts.queryItems?.append(URLQueryItem(name: "w", value: String(w)))
             d.set(w, forKey: "adapterW")

@@ -25,12 +25,24 @@ final class Autonomy {
     }
     /// Rythme récent (%/h) mesuré sur la décharge en cours
     private var recent: (rate: Double, at: Date)?
+    /// Dernier passage d'un palier d'iOS vu au moment où il arrive (35 → 30 %) : à cet instant, le vrai pourcentage est
+    /// en haut de la tranche (32 %). Sert au pourcentage précis envoyé à la recharge intelligente.
+    private var crossing: (level: Int, at: Date)? {
+        didSet {
+            if let c = crossing { d.set([Double(c.level), c.at.timeIntervalSince1970], forKey: "autonomyCross") }
+            else { d.removeObject(forKey: "autonomyCross") }
+        }
+    }
+    private var lastSampleAt: Date?
     private var observer: NSObjectProtocol?
 
     private init() {
         let saved = d.array(forKey: "autonomyRates") as? [[Double]]
         if let a = d.array(forKey: "autonomyAnchor") as? [Double], a.count == 3 {
             anchor = (a[0], Date(timeIntervalSince1970: a[1]), a[2] == 1)
+        }
+        if let c = d.array(forKey: "autonomyCross") as? [Double], c.count == 2 {
+            crossing = (Int(c[0]), Date(timeIntervalSince1970: c[1]))
         }
         rates = (saved?.count == 2 && saved?.allSatisfy { $0.count == 24 } == true) ? saved! : [Array(repeating: 0, count: 24), Array(repeating: 0, count: 24)]
         // Économie d'énergie activée ou coupée : la mesure en cours repart de zéro (elle ne mélange pas les deux modes)
@@ -46,11 +58,17 @@ final class Autonomy {
     /// `step` : précision du pourcentage (1 si exact, 5 si arrondi par iOS).
     func sample(level: Int, state: String, step: Int) {
         let now = Date()
-        guard state == "unplugged" else { anchor = nil; recent = nil; return }
+        let previous = lastSampleAt
+        lastSampleAt = now
+        guard state == "unplugged" else { anchor = nil; recent = nil; crossing = nil; return }
         let lvl = Double(level)
         guard let a = anchor, a.low == low else { anchor = (lvl, now, low); return }
-        if lvl > a.level { anchor = (lvl, now, low); return }          // rebranché entre-temps
+        if lvl > a.level { anchor = (lvl, now, low); crossing = nil; return }  // rebranché entre-temps
         guard lvl < a.level else { return }                             // même pourcentage : on attend qu'il baisse
+        // Palier passé : l'heure n'est sûre que si l'app suivait la batterie juste avant (notification d'iOS)
+        if step > 1 {
+            if let p = previous, now.timeIntervalSince(p) < 20 * 60 { crossing = (level, now) } else { crossing = nil }
+        }
         let hours = now.timeIntervalSince(a.at) / 3600
         anchor = (lvl, now, low)
         // Mesure entre deux changements (chacun pile au franchissement d'un palier) : précise même avec des paliers de 5 %
@@ -93,6 +111,17 @@ final class Autonomy {
         // la batterie (à 80 % d'état, chaque pourcentage contient 20 % d'énergie en moins et part plus vite)
         let night = hour < 7 || hour >= 23
         return (night ? 1.2 : 7) * (low ? 0.7 : 1) / Battery.health()
+    }
+
+    /// Pourcentage précis estimé quand iOS ne donne qu'un arrondi à 5 % : depuis le passage du palier (haut de la tranche,
+    /// 32 % pour 30 %), moins ce qui a été consommé depuis au rythme mesuré. nil si le passage n'a pas été vu.
+    func exactEstimate(level: Int) -> Int? {
+        guard let c = crossing, c.level == level else { return nil }
+        let hours = Date().timeIntervalSince(c.at) / 3600
+        guard hours >= 0, hours < 6 else { return nil }
+        let r = recent?.rate ?? rate(hour: Calendar.current.component(.hour, from: Date()), low: low)
+        let v = Double(level) + 2 - r * hours
+        return Int(max(Double(level) - 2, min(Double(level) + 2, v)).rounded())
     }
 
     /// Prévision : pourcentage réel, extinction prévue (mode actuel, et avec l'économie d'énergie), rythme du moment.
