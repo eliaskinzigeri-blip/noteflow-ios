@@ -36,6 +36,16 @@ final class Autonomy {
     private var lastSampleAt: Date?
     private var observer: NSObjectProtocol?
 
+    // ---- Écran allumé (téléphone déverrouillé) ou verrouillé : la décharge n'a rien à voir (≈ 10 %/h contre 1-2 %/h) ----
+    /// Changements d'état de l'écran (instant, allumé ?), du plus ancien au plus récent ; le premier donne l'état de départ
+    private var screen: [(at: Date, on: Bool)] = []
+    private var screenObservers: [NSObjectProtocol] = []
+    /// Moindres carrés pour les deux vitesses (allumé, verrouillé), avec oubli progressif : [A, B, C, D, E]
+    private var fit: [Double] {
+        get { (d.array(forKey: "autonomyScreenFit") as? [Double]).flatMap { $0.count == 5 ? $0 : nil } ?? [0, 0, 0, 0, 0] }
+        set { d.set(newValue, forKey: "autonomyScreenFit") }
+    }
+
     private init() {
         let saved = d.array(forKey: "autonomyRates") as? [[Double]]
         if let a = d.array(forKey: "autonomyAnchor") as? [Double], a.count == 3 {
@@ -45,6 +55,14 @@ final class Autonomy {
             crossing = (Int(c[0]), Date(timeIntervalSince1970: c[1]))
         }
         rates = (saved?.count == 2 && saved?.allSatisfy { $0.count == 24 } == true) ? saved! : [Array(repeating: 0, count: 24), Array(repeating: 0, count: 24)]
+        // Écran : déverrouillé (données protégées disponibles) ou verrouillé ; l'app au premier plan compte comme allumé
+        screen = [(Date(), UIApplication.shared.isProtectedDataAvailable)]
+        let names: [(Notification.Name, Bool)] = [(UIApplication.protectedDataDidBecomeAvailableNotification, true),
+                                                  (UIApplication.protectedDataWillBecomeUnavailableNotification, false),
+                                                  (UIApplication.didBecomeActiveNotification, true)]
+        screenObservers = names.map { pair in
+            NotificationCenter.default.addObserver(forName: pair.0, object: nil, queue: .main) { [weak self] _ in self?.markScreen(pair.1) }
+        }
         // Économie d'énergie activée ou coupée : la mesure en cours repart de zéro (elle ne mélange pas les deux modes)
         observer = NotificationCenter.default.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in
             self?.anchor = nil
@@ -53,6 +71,53 @@ final class Autonomy {
     }
 
     private var low: Bool { ProcessInfo.processInfo.isLowPowerModeEnabled }
+
+    private func markScreen(_ on: Bool) {
+        guard screen.last?.on != on else { return }
+        screen.append((Date(), on))
+        // On garde 24 h d'historique au plus (l'état de départ reste le premier élément)
+        let limit = Date().addingTimeInterval(-24 * 3600)
+        while screen.count > 2, screen[1].at < limit { screen.removeFirst() }
+    }
+
+    /// Heures écran allumé et verrouillé entre deux instants (avant le premier changement connu : état de départ).
+    func screenHours(from: Date, to: Date) -> (on: Double, off: Double) {
+        var on = 0.0, off = 0.0
+        for (i, s) in screen.enumerated() {
+            let start = i == 0 ? Date.distantPast : s.at
+            let end = i + 1 < screen.count ? screen[i + 1].at : Date.distantFuture
+            let a = max(start, from), b = min(end, to)
+            guard b > a else { continue }
+            let h = b.timeIntervalSince(a) / 3600
+            if s.on { on += h } else { off += h }
+        }
+        return (on, off)
+    }
+
+    /// Vitesses de décharge écran allumé et verrouillé (%/h), apprises sur les vraies baisses ; au départ, des valeurs
+    /// d'iPhone (allumé 10 %/h, verrouillé 1,5 %/h), plus rapides si la batterie est usée ou moins en économie d'énergie.
+    func screenRates() -> (on: Double, off: Double) {
+        let k = (low ? 0.7 : 1) / Battery.health()
+        let priorOn = 10 * k, priorOff = 1.5 * k
+        // A priori : l'équivalent d'une heure tout allumé et d'une heure tout verrouillé aux valeurs de départ
+        let f = fit
+        let A = f[0] + 1, B = f[1], C = f[2] + 1, D = f[3] + priorOn, E = f[4] + priorOff
+        let det = A * C - B * B
+        guard abs(det) > 1e-6 else { return (priorOn, priorOff) }
+        let on = min(40, max(2, (D * C - B * E) / det)), off = min(10, max(0.2, (A * E - B * D) / det))
+        return (max(on, off), off)
+    }
+
+    /// Une baisse mesurée entre deux paliers (rythme `rate` en %/h) : la part de temps écran allumé dit à qui l'attribuer.
+    private func learnScreen(rate: Double, from: Date, to: Date) {
+        let h = screenHours(from: from, to: to)
+        let total = h.on + h.off
+        guard total > 0.05 else { return }
+        let x1 = h.on / total, x2 = h.off / total, w = min(3, total)
+        var f = fit.map { $0 * 0.9 }  // les mesures anciennes comptent de moins en moins
+        f[0] += w * x1 * x1; f[1] += w * x1 * x2; f[2] += w * x2 * x2; f[3] += w * x1 * rate; f[4] += w * x2 * rate
+        fit = f
+    }
 
     /// Nouveau relevé de la batterie (Battery.report) : apprend la vitesse de décharge.
     /// `step` : précision du pourcentage (1 si exact, 5 si arrondi par iOS).
@@ -77,6 +142,7 @@ final class Autonomy {
         guard rate > 0.05, rate < 60 else { return }
         recent = (rate, now)
         learn(rate, from: a.at, to: now)
+        learnScreen(rate: rate, from: a.at, to: now)
     }
 
     /// Répartit la mesure sur les heures traversées (moyenne glissante, pondérée par le temps passé dans chaque heure)
@@ -119,8 +185,10 @@ final class Autonomy {
         guard let c = crossing, c.level == level else { return nil }
         let hours = Date().timeIntervalSince(c.at) / 3600
         guard hours >= 0, hours < 6 else { return nil }
-        let r = recent?.rate ?? rate(hour: Calendar.current.component(.hour, from: Date()), low: low)
-        let v = Double(level) + 2 - r * hours
+        // Consommation depuis le passage : temps écran allumé et verrouillé, chacun à sa vitesse
+        let h = screenHours(from: c.at, to: Date())
+        let r = screenRates()
+        let v = Double(level) + 2 - (r.on * h.on + r.off * h.off)
         return Int(max(Double(level) - 2, min(Double(level) + 2, v)).rounded())
     }
 
