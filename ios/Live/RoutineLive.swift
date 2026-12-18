@@ -29,12 +29,12 @@ enum NF {
 struct RoutineLive: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: RoutineAttributes.self) { context in
-            LockScreenView(state: context.state)
+            LockScreenView(state: context.state.resolved())
                 .padding(14)
                 .activityBackgroundTint(NF.ink.opacity(0.9))
                 .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
-            let s = context.state
+            let s = context.state.resolved()
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     if let turn = s.turn {

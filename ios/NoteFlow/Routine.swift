@@ -660,14 +660,30 @@ final class Routine: NSObject, CLLocationManagerDelegate {
         return (s.title, body)
     }
 
+    /// Étapes de la journée qui viennent après `after` (4 au plus, sans le sommeil), pour l'activité en direct
+    private func upcoming(after: Date, day: String) -> [RoutineUpcoming]? {
+        guard let d = plan?.days.first(where: { $0.day == day }) else { return nil }
+        let midnight = Calendar.current.startOfDay(for: after)
+        let from = after.timeIntervalSince(midnight) / 60
+        let list = daySteps(d).filter { $0.end > from + 0.5 && $0.start >= from - 1 && $0.kind != "sleep" }.prefix(4).map {
+            RoutineUpcoming(title: String($0.label.prefix(60)), detail: String($0.detail.prefix(80)), kind: $0.kind,
+                            start: midnight.addingTimeInterval($0.start * 60), end: midnight.addingTimeInterval(max($0.end, $0.start + 1) * 60))
+        }
+        return list.isEmpty ? nil : Array(list)
+    }
+
     private func show(_ base: RoutineAttributes.ContentState, day: String) {
         // Autonomie de la batterie (Autonomy.swift), sur toutes les étapes
         var state = base
         if let b = Battery.shared.autonomy() {
             state.battery = b.level; state.batteryEnd = b.end; state.charging = b.charging
         }
+        // Étapes suivantes : l'écran verrouillé passe tout seul à la suivante si l'app dort à la fin de l'étape
+        if !state.travel { state.upcoming = upcoming(after: state.end, day: day) }
+        // Péremption à la fin de l'étape : iOS redessine alors l'activité (étape suivante) même si l'app dort
+        let stale: Date? = state.travel ? nil : state.end.addingTimeInterval(1)
         // Pertinence : le guidage et les alertes passent devant les autres activités (Dynamic Island, écran verrouillé)
-        let content = ActivityContent(state: state, staleDate: nil,
+        let content = ActivityContent(state: state, staleDate: stale,
                                       relevanceScore: state.turn != nil || state.stop == true ? 100 : (state.travel ? 50 : 10))
         let all = Activity<RoutineAttributes>.activities.filter { $0.activityState == .active || $0.activityState == .stale }
         if let activity = all.first {
@@ -685,7 +701,7 @@ final class Routine: NSObject, CLLocationManagerDelegate {
             last = state
             Task {
                 if fresh, let text = Routine.alertText(state) ?? (stepAlert ? Routine.stepText(state) : nil) {
-                    await activity.update(ActivityContent(state: state, staleDate: nil, relevanceScore: 100), alertConfiguration: AlertConfiguration(
+                    await activity.update(ActivityContent(state: state, staleDate: stale, relevanceScore: 100), alertConfiguration: AlertConfiguration(
                         title: LocalizedStringResource(stringLiteral: text.0), body: LocalizedStringResource(stringLiteral: text.1), sound: .default))
                 } else {
                     await activity.update(content)
