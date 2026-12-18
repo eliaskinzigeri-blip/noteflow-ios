@@ -75,6 +75,14 @@ struct SettingsView: View {
                 } footer: {
                     Text("Une notification au moment exact de partir, calculée avec ta position et ta vitesse de marche. Si tu vas rater le bus ou l’as raté : le bus suivant et l’heure d’arrivée à pied.")
                 }
+                Section {
+                    Text(Routine.shared.liveStatus).font(.footnote)
+                    Button("Relancer l’activité en direct") { Routine.shared.restartLive() }
+                } header: {
+                    Text("Activité en direct")
+                } footer: {
+                    Text("Si l’activité n’apparaît pas sur l’écran verrouillé, relance-la ici (NoteFlow ouvert).")
+                }
                 Section("Widget et boutons") {
                     Label("Maintiens ton doigt sur l’écran d’accueil ou l’écran verrouillé, touche Modifier, puis Ajouter un widget et choisis NoteFlow.", systemImage: "square.grid.2x2")
                         .font(.callout)

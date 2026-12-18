@@ -683,16 +683,26 @@ final class Routine: NSObject, CLLocationManagerDelegate {
         }
         // Étapes suivantes : l'écran verrouillé passe tout seul à la suivante si l'app dort à la fin de l'étape
         if !state.travel { state.upcoming = upcoming(after: state.end, day: day) }
-        // Péremption à la fin de l'étape : iOS redessine alors l'activité (étape suivante) même si l'app dort
-        let stale: Date? = state.travel ? nil : state.end.addingTimeInterval(1)
+        // iOS refuse un état de plus de 4 Ko : on retire d'abord des étapes à venir, puis les lignes du sac
+        while Routine.size(state) > 3200, let u = state.upcoming, !u.isEmpty { state.upcoming = u.count > 1 ? Array(u.dropLast()) : nil }
+        if Routine.size(state) > 3200 { state.lines = state.lines.map { Array($0.prefix(2)) } }
+        // Péremption à la fin de l'étape (dans le futur) : iOS redessine alors l'activité (étape suivante) même si l'app dort
+        let stale: Date? = !state.travel && state.end > Date() ? state.end.addingTimeInterval(1) : nil
         // Pertinence : le guidage et les alertes passent devant les autres activités (Dynamic Island, écran verrouillé)
         let content = ActivityContent(state: state, staleDate: stale,
                                       relevanceScore: state.turn != nil || state.stop == true ? 100 : (state.travel ? 50 : 10))
-        // Toutes les activités pas encore terminées (y compris en attente d'affichage) : sinon une 2e serait créée
-        var all = Activity<RoutineAttributes>.activities.filter { $0.activityState != .ended && $0.activityState != .dismissed }
-        // Celle qu'on vient de créer d'abord (iOS peut mettre un instant à la lister)
-        if let mine = liveActivity, mine.activityState != .ended, mine.activityState != .dismissed {
+        // Activités affichées (en cours ou périmées). Celle qu'on vient de créer compte aussi pendant 20 s (iOS peut mettre
+        // un instant à l'afficher) : pas de 2e création. Les autres restes (en attente d'une ancienne installation…) sont fermés.
+        let recent = Date().timeIntervalSince(requestedAt) < 20
+        var all = Activity<RoutineAttributes>.activities.filter { $0.activityState == .active || $0.activityState == .stale }
+        if let mine = liveActivity, recent, mine.activityState != .ended, mine.activityState != .dismissed {
             all = [mine] + all.filter { $0.id != mine.id }
+        }
+        if !recent {
+            for ghost in Activity<RoutineAttributes>.activities where ghost.activityState != .active && ghost.activityState != .stale
+                && ghost.activityState != .ended && ghost.activityState != .dismissed {
+                Task { await ghost.end(nil, dismissalPolicy: .immediate) }
+            }
         }
         if let activity = all.first {
             // Une seule activité, toujours la même : les doublons éventuels disparaissent
@@ -725,8 +735,48 @@ final class Routine: NSObject, CLLocationManagerDelegate {
         do {
             liveActivity = try Activity.request(attributes: RoutineAttributes(day: day), content: content, pushType: nil)
             last = state
+            liveError = nil
         } catch {
-            last = nil  // refusé hors de l'app : nouvel essai à la prochaine ouverture
+            // Nouvel essai tout de suite avec un état minimal (sans étapes à venir, sac ni péremption)
+            var lite = state
+            lite.upcoming = nil; lite.lines = nil; lite.weather = nil
+            do {
+                liveActivity = try Activity.request(attributes: RoutineAttributes(day: day),
+                                                    content: ActivityContent(state: lite, staleDate: nil), pushType: nil)
+                last = lite
+                liveError = nil
+            } catch {
+                last = nil  // refusé hors de l'app : nouvel essai à la prochaine ouverture
+                liveError = error.localizedDescription
+            }
+        }
+    }
+
+    /// Dernière erreur à la création de l'activité en direct (affichée dans les réglages de l'app)
+    private(set) var liveError: String?
+
+    /// Taille de l'état envoyé à iOS (limite : 4 Ko)
+    private static func size(_ s: RoutineAttributes.ContentState) -> Int { (try? JSONEncoder().encode(s).count) ?? 0 }
+
+    /// État de l'activité en direct pour les réglages
+    var liveStatus: String {
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else {
+            return "Activités en direct coupées pour NoteFlow : Réglages › NoteFlow › Activités en direct."
+        }
+        let list = Activity<RoutineAttributes>.activities
+        let shown = list.filter { $0.activityState == .active || $0.activityState == .stale }.count
+        if let e = liveError { return "Création refusée par iOS : \(e)" }
+        return shown > 0 ? "Affichée sur l’écran verrouillé." : "Pas affichée pour l’instant (\(list.count) en mémoire)."
+    }
+
+    /// Bouton « Relancer l'activité en direct » : ferme toutes les activités et en recrée une tout de suite
+    func restartLive() {
+        Task { @MainActor in
+            for a in Activity<RoutineAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) }
+            liveActivity = nil
+            last = nil
+            requestedAt = .distantPast
+            refresh()
         }
     }
 }
