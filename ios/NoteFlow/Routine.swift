@@ -26,6 +26,8 @@ final class Routine: NSObject, CLLocationManagerDelegate {
     }
     private var timer: Timer?
     private var last: RoutineAttributes.ContentState?
+    private var liveActivity: Activity<RoutineAttributes>?  // l'activité en direct créée par l'app (une seule)
+    private var requestedAt = Date.distantPast
     private var traveling = false  // GPS précis (autour des trajets)
     private var session: AnyObject?  // CLBackgroundActivitySession (iOS 17)
 
@@ -673,6 +675,7 @@ final class Routine: NSObject, CLLocationManagerDelegate {
     }
 
     private func show(_ base: RoutineAttributes.ContentState, day: String) {
+        guard Thread.isMainThread else { DispatchQueue.main.async { self.show(base, day: day) }; return }
         // Autonomie de la batterie (Autonomy.swift), sur toutes les étapes
         var state = base
         if let b = Battery.shared.autonomy() {
@@ -685,7 +688,12 @@ final class Routine: NSObject, CLLocationManagerDelegate {
         // Pertinence : le guidage et les alertes passent devant les autres activités (Dynamic Island, écran verrouillé)
         let content = ActivityContent(state: state, staleDate: stale,
                                       relevanceScore: state.turn != nil || state.stop == true ? 100 : (state.travel ? 50 : 10))
-        let all = Activity<RoutineAttributes>.activities.filter { $0.activityState == .active || $0.activityState == .stale }
+        // Toutes les activités pas encore terminées (y compris en attente d'affichage) : sinon une 2e serait créée
+        var all = Activity<RoutineAttributes>.activities.filter { $0.activityState != .ended && $0.activityState != .dismissed }
+        // Celle qu'on vient de créer d'abord (iOS peut mettre un instant à la lister)
+        if let mine = liveActivity, mine.activityState != .ended, mine.activityState != .dismissed {
+            all = [mine] + all.filter { $0.id != mine.id }
+        }
         if let activity = all.first {
             // Une seule activité, toujours la même : les doublons éventuels disparaissent
             for extra in all.dropFirst() { Task { await extra.end(nil, dismissalPolicy: .immediate) } }
@@ -711,8 +719,11 @@ final class Routine: NSObject, CLLocationManagerDelegate {
         }
         // Aucune activité (première fois, ou arrêtée par iOS au bout de 8 h) : on en démarre une
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        // Pas deux créations coup sur coup (position et minuteur qui appellent refresh en même temps)
+        guard Date().timeIntervalSince(requestedAt) > 30 else { return }
+        requestedAt = Date()
         do {
-            _ = try Activity.request(attributes: RoutineAttributes(day: day), content: content, pushType: nil)
+            liveActivity = try Activity.request(attributes: RoutineAttributes(day: day), content: content, pushType: nil)
             last = state
         } catch {
             last = nil  // refusé hors de l'app : nouvel essai à la prochaine ouverture
