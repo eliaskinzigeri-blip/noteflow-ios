@@ -215,13 +215,14 @@ enum HandwritingReader {
         return output
     }
 
-    static func detect(_ image: CGImage, orientation: CGImagePropertyOrientation) throws -> [Line] {
+    /// `vocabulary` : donner le vocabulaire du cours à Apple (plus lent : seulement pour la première lecture de la page)
+    static func detect(_ image: CGImage, orientation: CGImagePropertyOrientation, vocabulary: Bool = false) throws -> [Line] {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = true
         guard try request.supportedRecognitionLanguages().contains("fr-FR") else { throw Failure.french }
         request.recognitionLanguages = ["fr-FR"]
-        if !ScanVocabulary.course.isEmpty { request.customWords = ScanVocabulary.course }  // mots du cours
+        if vocabulary && !ScanVocabulary.customWords.isEmpty { request.customWords = ScanVocabulary.customWords }  // mots du cours
         try VNImageRequestHandler(cgImage: image, orientation: orientation, options: [:]).perform([request])
         return (request.results ?? []).compactMap { observation in
             best(observation.topCandidates(5)).map { Line(text: $0.string, box: observation.boundingBox, candidate: $0) }

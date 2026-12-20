@@ -160,13 +160,16 @@ extension HandwritingReader {
         return Page(tokens: tokens, confidence: total / Double(max(1,weight)), ms: 0)
     }
 
-    static func page(_ cg: CGImage, corrections: [String:String] = [:]) throws -> Page {
+    /// `budget` : secondes pour cette page. La première lecture est toujours faite ; les relectures (sans quadrillage,
+    /// contrastée, réduite, détaillée) seulement s'il reste du temps, de la plus utile à la moins utile.
+    static func page(_ cg: CGImage, corrections: [String:String] = [:], budget: TimeInterval = 2.5) throws -> Page {
         let start = ProcessInfo.processInfo.systemUptime
-        let original = try detect(cg, orientation: .up)
-        let contrast = contrasted(cg, orientation: .up)
-        let clean = cleaned(cg, orientation: .up)   // sans le quadrillage du cahier
+        let left = { ProcessInfo.processInfo.systemUptime - start < budget }
+        let original = try detect(cg, orientation: .up, vocabulary: true)
+        let clean = left() ? cleaned(cg, orientation: .up) : []   // sans le quadrillage du cahier
+        let contrast = left() ? contrasted(cg, orientation: .up) : []
         let base = merge(merge(original, clean), contrast)
-        let small = smaller(cg, orientation: .up)
+        let small = left() ? smaller(cg, orientation: .up) : []
         let all = order(splitTall(choose(merge(base, small), small), using: small))
         // Schémas : les étiquettes du dessin (A, B, L₁…) ne font pas partie du texte de la leçon
         let found = SchemaDetector.detect(cg)
@@ -175,7 +178,7 @@ extension HandwritingReader {
             return !found.contains { $0.contains(CGPoint(x: r.midX, y: r.midY)) }
         }
         let dense = lines.reduce(0) { $0 + $1.text.count } > 800
-        let extra = dense ? detail(cg) : []
+        let extra = dense && left() ? detail(cg) : []
         let alternatives = original + clean + small + contrast + extra
         let result = words(ranked(lines, alternatives: alternatives), ink: Ink(cg), corrections: corrections,
                            alternatives: alternatives, infer: true)
@@ -202,16 +205,16 @@ extension HandwritingReader {
     }
 
     #if canImport(UIKit)
-    static func page(_ image: UIImage, overrides: [String:String] = HandwritingReader.corrections) throws -> Page {
+    static func page(_ image: UIImage, overrides: [String:String] = HandwritingReader.corrections, budget: TimeInterval = 2.5) throws -> Page {
         guard let cg = image.cgImage else { throw Failure.image }
-        if image.imageOrientation == .up { return try page(cg, corrections: overrides) }
+        if image.imageOrientation == .up { return try page(cg, corrections: overrides, budget: budget) }
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         let upright = UIGraphicsImageRenderer(size: image.size, format: format).image { _ in
             image.draw(in: CGRect(origin: .zero, size: image.size))
         }
         guard let pixels = upright.cgImage else { throw Failure.image }
-        return try page(pixels, corrections: overrides)
+        return try page(pixels, corrections: overrides, budget: budget)
     }
     #endif
 }

@@ -28,6 +28,15 @@ enum ScanVocabulary {
         return Array(out.prefix(3000))
     }
 
+    /// Pour la lecture d'Apple : les mots seuls du cours (pas les expressions), 1 200 au plus, pris dans toutes les
+    /// matières (une longue liste ralentit beaucoup la lecture)
+    static let customWords: [String] = {
+        let single = course.filter { !$0.contains(" ") && $0.count >= 5 }
+        guard single.count > 1200 else { return single }
+        let step = Double(single.count) / 1200
+        return (0..<1200).map { single[Int(Double($0) * step)] }
+    }()
+
     /// Mots du cours connus, en minuscules (pour classer les lectures possibles d'une ligne)
     static let courseWords: Set<String> = Set(course.flatMap { $0.lowercased().split { !$0.isLetter }.map(String.init) }.filter { $0.count >= 4 })
 

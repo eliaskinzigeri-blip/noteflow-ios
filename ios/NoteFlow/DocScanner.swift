@@ -43,23 +43,45 @@ final class DocScanner: NSObject, VNDocumentCameraViewControllerDelegate {
         controller.dismiss(animated: true) {
             DispatchQueue.global(qos: .userInitiated).async { [weak self] in
                 var pages: [String] = []
-                var readings = [HandwritingReader.Page]()
+                var images: [UIImage] = []
                 for i in 0..<count {
                     autoreleasepool {
-                        let full = scan.imageOfPage(at: i)
-                        let image = Self.thumbnail(full, maxSide: 1800)
+                        let image = Self.thumbnail(scan.imageOfPage(at: i), maxSide: 1800)
                         if let data = image.jpegData(compressionQuality: 0.8) {
-                            if readText, let reading = try? HandwritingReader.page(image) {
-                                readings.append(reading)
-                            }
                             pages.append("data:image/jpeg;base64," + data.base64EncodedString())
+                            if readText { images.append(image) }
                         }
                     }
                 }
                 let result = pages
-                let local = readings.count == count ? HandwritingReader.payload(readings) : nil
+                guard readText, !images.isEmpty else {
+                    DispatchQueue.main.async {
+                        guard let self, self.generation == scanID else { return }
+                        self.reply(result)
+                    }
+                    return
+                }
+                // Lecture sur l'iPhone, jamais plus de 5 s : au-delà, les photos partent sans elle et le site les fait lire
+                // par Gemini comme avant (le scan n'est jamais plus lent qu'avant). `answered` n'est touché que sur le fil principal.
+                var answered = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+                    guard let self, self.generation == scanID, !answered else { return }
+                    answered = true
+                    self.reply(result)
+                }
+                let started = ProcessInfo.processInfo.systemUptime
+                var readings = [HandwritingReader.Page]()
+                for image in images {
+                    let left = 4.5 - (ProcessInfo.processInfo.systemUptime - started)
+                    guard left > 0.3 else { break }
+                    autoreleasepool {
+                        if let reading = try? HandwritingReader.page(image, budget: min(2.5, left)) { readings.append(reading) }
+                    }
+                }
+                let local = readings.count == images.count ? HandwritingReader.payload(readings) : nil
                 DispatchQueue.main.async {
-                    guard let self, self.generation == scanID else { return }
+                    guard let self, self.generation == scanID, !answered else { return }
+                    answered = true
                     self.reply(result, local: local)
                 }
             }
