@@ -221,10 +221,54 @@ enum HandwritingReader {
         request.usesLanguageCorrection = true
         guard try request.supportedRecognitionLanguages().contains("fr-FR") else { throw Failure.french }
         request.recognitionLanguages = ["fr-FR"]
+        if !ScanVocabulary.course.isEmpty { request.customWords = ScanVocabulary.course }  // mots du cours
         try VNImageRequestHandler(cgImage: image, orientation: orientation, options: [:]).perform([request])
         return (request.results ?? []).compactMap { observation in
-            observation.topCandidates(1).first.map { Line(text: $0.string, box: observation.boundingBox, candidate: $0) }
+            best(observation.topCandidates(5)).map { Line(text: $0.string, box: observation.boundingBox, candidate: $0) }
         }
+    }
+
+    /// Meilleure lecture d'une ligne parmi les 5 proposées : la première, sauf si une autre, presque aussi sûre, forme
+    /// nettement plus de vrais mots (lexique, vocabulaire du cours) : « circuit en dérivation » plutôt que « dérisation ».
+    static func best(_ candidates: [VNRecognizedText]) -> VNRecognizedText? {
+        guard let first = candidates.first else { return nil }
+        let base = ScanVocabulary.score(first.string)
+        let better = candidates.dropFirst().filter {
+            $0.confidence >= first.confidence - 0.15 && abs($0.string.count - first.string.count) <= 3 &&
+            ScanVocabulary.score($0.string) >= base + 4
+        }
+        return better.max { ScanVocabulary.score($0.string) < ScanVocabulary.score($1.string) } ?? first
+    }
+
+    /// La page sans le quadrillage du cahier : l'encre seule (plus sombre que le papier autour), sur fond blanc, couleurs
+    /// gardées. Les lignes bleues et violettes du papier traversent les lettres et gênent la lecture.
+    static func inkOnly(_ image: CGImage) -> CGImage? {
+        let scale = min(1.0, 2200.0 / Double(max(image.width, image.height)))
+        let W = Int(Double(image.width) * scale), H = Int(Double(image.height) * scale)
+        guard W >= 200, H >= 200 else { return nil }
+        let space = CGColorSpaceCreateDeviceRGB()
+        let info = CGImageAlphaInfo.noneSkipLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
+        guard let ctx = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: W * 4, space: space, bitmapInfo: info),
+              let data = ctx.data else { return nil }
+        ctx.interpolationQuality = .high
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: W, height: H))
+        let px = data.bindMemory(to: UInt8.self, capacity: W * H * 4)
+        var light = [Int32](repeating: 0, count: W * H)
+        for i in 0..<(W * H) { light[i] = Int32(max(px[i * 4], px[i * 4 + 1], px[i * 4 + 2])) }
+        let rad = max(10, W / 50)
+        let sum = SchemaDetector.boxSum(light, W, H, rad), cnt = SchemaDetector.boxSum([Int32](repeating: 1, count: W * H), W, H, rad)
+        for i in 0..<(W * H) where cnt[i] > 0 {
+            let dark = Int(min(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]))
+            if Int(sum[i]) - dark * Int(cnt[i]) <= 45 * Int(cnt[i]) {   // papier ou quadrillage : blanc
+                px[i * 4] = 255; px[i * 4 + 1] = 255; px[i * 4 + 2] = 255
+            }
+        }
+        return ctx.makeImage()
+    }
+
+    static func cleaned(_ image: CGImage, orientation: CGImagePropertyOrientation) -> [Line] {
+        guard let clean = inkOnly(image) else { return [] }
+        return (try? detect(clean, orientation: orientation)) ?? []
     }
 
     #if canImport(UIKit)

@@ -13,10 +13,12 @@ extension HandwritingReader {
         let ms: Int
         /// Schémas de la page (SchemaDetector) : { "title", "box": [x, y, largeur, hauteur] entre 0 et 1 }
         var schemas: [[String: Any]] = []
+        /// Titre, définitions et exercices repérés dans le texte (ScanStructure)
+        var structure = ScanStructure.Result()
         var json: [String: Any] {
             var out: [String: Any] = ["tokens": tokens, "confidence": confidence, "ms": ms]
             if !schemas.isEmpty { out["schemas"] = schemas }
-            return out
+            return out.merging(structure.json) { a, _ in a }
         }
     }
 
@@ -33,6 +35,12 @@ extension HandwritingReader {
         // Schémas de toutes les pages, avec leur numéro de page (comme ceux de Gemini)
         let schemas = pages.enumerated().flatMap { n, page in page.schemas.map { $0.merging(["page": n + 1]) { a, _ in a } } }
         if !schemas.isEmpty { json["schemas"] = schemas }
+        // Titre de la première page qui en a un ; définitions et exercices de toutes les pages (avec leur numéro de page)
+        if let title = pages.compactMap(\.structure.title).first { json["title"] = title }
+        let definitions = pages.flatMap(\.structure.definitions)
+        if !definitions.isEmpty { json["definitions"] = Array(definitions.prefix(40)) }
+        let exercises = pages.enumerated().flatMap { n, page in page.structure.exercises.map { $0.merging(["sheet": n + 1]) { a, _ in a } } }
+        if !exercises.isEmpty { json["exercises"] = Array(exercises.prefix(10)) }
         return json
     }
 
@@ -155,7 +163,8 @@ extension HandwritingReader {
         let start = ProcessInfo.processInfo.systemUptime
         let original = try detect(cg, orientation: .up)
         let contrast = contrasted(cg, orientation: .up)
-        let base = merge(original,contrast)
+        let clean = cleaned(cg, orientation: .up)   // sans le quadrillage du cahier
+        let base = merge(merge(original, clean), contrast)
         let small = smaller(cg, orientation: .up)
         let all = order(splitTall(choose(merge(base, small), small), using: small))
         // Schémas : les étiquettes du dessin (A, B, L₁…) ne font pas partie du texte de la leçon
@@ -166,12 +175,13 @@ extension HandwritingReader {
         }
         let dense = lines.reduce(0) { $0 + $1.text.count } > 800
         let extra = dense ? detail(cg) : []
-        let alternatives = original + small + contrast + extra
+        let alternatives = original + clean + small + contrast + extra
         let result = words(ranked(lines, alternatives: alternatives), ink: Ink(cg), corrections: corrections,
                            alternatives: alternatives, infer: true)
         var page = Page(tokens: result.tokens, confidence: result.confidence,
                         ms: Int((ProcessInfo.processInfo.systemUptime-start)*1000))
         page.schemas = found.map { schemaJSON($0, lines: lines) }
+        page.structure = ScanStructure.analyze(result.tokens)
         return page
     }
 

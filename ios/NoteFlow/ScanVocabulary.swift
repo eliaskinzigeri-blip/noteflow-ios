@@ -13,6 +13,32 @@ enum ScanVocabulary {
         return counts
     }()
 
+    /// Vocabulaire du collège (VocabulaireCollege.txt, par matière) : donné à la lecture d'Apple (customWords) pour
+    /// qu'elle reconnaisse les mots du cours (« ampèremètre », « dérivation », « urbanisation »…).
+    static let course: [String] = load(Bundle.main.url(forResource: "VocabulaireCollege", withExtension: "txt"))
+
+    static func load(_ url: URL?) -> [String] {
+        guard let url, let source = try? String(contentsOf: url, encoding: .utf8) else { return [] }
+        var seen = Set<String>(), out = [String]()
+        for line in source.split(separator: "\n") {
+            let entry = line.trimmingCharacters(in: .whitespaces)
+            guard !entry.isEmpty, !entry.hasPrefix("#"), entry.count <= 48, seen.insert(entry.lowercased()).inserted else { continue }
+            out.append(entry)
+        }
+        return Array(out.prefix(3000))
+    }
+
+    /// Mots du cours connus, en minuscules (pour classer les lectures possibles d'une ligne)
+    static let courseWords: Set<String> = Set(course.flatMap { $0.lowercased().split { !$0.isLetter }.map(String.init) }.filter { $0.count >= 4 })
+
+    /// Note d'une lecture : lettres des mots connus (lexique ou cours), les mots du cours comptant double.
+    static func score(_ text: String) -> Int {
+        text.lowercased().split { !$0.isLetter }.reduce(0) { sum, w in
+            let word = String(w)
+            return sum + (courseWords.contains(word) ? 2 * word.count : frequencies[word] != nil ? word.count : 0)
+        }
+    }
+
     static func near(_ a: String, _ b: String, limit: Int) -> Bool {
         guard abs(a.count-b.count) <= limit else { return false }
         let target = Array(b)

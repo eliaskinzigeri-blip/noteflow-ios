@@ -67,6 +67,47 @@ struct LectureTests {
         precondition(s.minX < 0.35 && s.maxX > 0.66 && s.minY < 0.61 && s.maxY > 0.76 && s.minY > 0.5, "cadre : \(s)")
         precondition(s.minX < 0.33, "l'étiquette « A » doit être dans le cadre : \(s)")
         precondition(SchemaDetector.detect(drawnPage(circuit: false)).isEmpty, "texte et soulignement ne sont pas des schémas")
-        print("OK • couleurs, coordonnées, mots, corrections, confiance, pages et schémas")
+        // Règles de repérage : les cas de test de ScanRules.json avec le vrai moteur d'iOS (ICU)
+        let rulesURL = URL(fileURLWithPath: "ios/NoteFlow/ScanRules.json")
+        guard let rules = ScanStructure.load(rulesURL),
+              let raw = try? JSONSerialization.jsonObject(with: Data(contentsOf: rulesURL)) as? [String: Any],
+              let cases = raw["tests"] as? [[String: Any]] else { fatalError("ScanRules.json illisible") }
+        precondition(rules.definition.count == (raw["definition"] as! [String]).count, "une règle de définition ne compile pas")
+        precondition(rules.exercice.count == (raw["exercice"] as! [String]).count && rules.titre.count == (raw["titre"] as! [String]).count
+                     && rules.vocabulaire.count == (raw["vocabulaire"] as! [String]).count, "une règle ne compile pas")
+        for c in cases {
+            let kind = c["regle"] as! String, text = c["texte"] as! String, want = c["terme"] as? String
+            let list = ["definition": rules.definition, "vocabulaire": rules.vocabulaire, "titre": rules.titre, "exercice": rules.exercice][kind]!
+            let m = ScanStructure.first(list, in: text)
+            if want == nil { precondition(m == nil, "faux positif \(kind) : \(text)"); continue }
+            precondition(m != nil, "non reconnu \(kind) : \(text)")
+            if kind == "definition" || kind == "vocabulaire", let got = ScanStructure.group(m!, "terme", in: text) {
+                precondition(got.lowercased() == want!.lowercased(), "terme « \(got) » au lieu de « \(want!) » : \(text)")
+            }
+        }
+        // Une page de leçon complète : titre, définitions, vocabulaire, exercice (élève en bleu, correction en rouge)
+        func toks(_ s: String, _ c: String? = nil) -> [[String: Any]] {
+            s.split(separator: " ").map { w -> [String: Any] in var t: [String: Any] = ["t": String(w)]; if let c { t["c"] = c }; return t }
+        }
+        let nl: [[String: Any]] = [["t": "\n"]]
+        let lesson = toks("Chapitre H2 : L'Europe des Lumières") + nl
+            + toks("Une partie d'un circuit en dérivation située entre deux nœuds est une branche.") + nl
+            + toks("Au Moyen Âge, la féodalité* organise les liens entre seigneurs et vassaux.") + nl
+            + toks("Exercice 3 p 45") + nl + toks("1) Que mesure un ampèremètre ? Il mesure la tension") + toks("l'intensité du courant", "rouge") + nl
+            + toks("II. La diffusion des idées nouvelles")
+        let found = ScanStructure.analyze(lesson, rules: rules)
+        precondition(found.title?.hasPrefix("Chapitre H2") == true, "titre : \(String(describing: found.title))")
+        let terms = found.definitions.compactMap { $0["term"] as? String }
+        precondition(terms.contains("branche") && terms.contains("féodalité"), "définitions : \(terms)")
+        precondition(found.exercises.count == 1, "exercices : \(found.exercises)")
+        let ex = found.exercises[0]
+        precondition(ex["numero"] as? String == "3" && ex["page"] as? String == "45", "numéro et page : \(ex)")
+        let lines = ex["lines"] as! [[String: String]]
+        precondition(lines.contains { $0["ink"] == "rouge" && $0["t"] == "l'intensité du courant" } && lines.contains { $0["ink"] == "bleu" }, "lignes : \(lines)")
+        precondition(!terms.contains { $0.lowercased().contains("diffusion") }, "un titre n'est pas une définition")
+        // Vocabulaire du collège (customWords)
+        let course = ScanVocabulary.load(URL(fileURLWithPath: "ios/NoteFlow/VocabulaireCollege.txt"))
+        precondition(course.count > 2000 && course.contains("circuit en dérivation") && !course.contains { $0.hasPrefix("#") }, "vocabulaire : \(course.count)")
+        print("OK • couleurs, coordonnées, mots, corrections, confiance, pages, schémas, règles (\(cases.count) cas), structure et vocabulaire")
     }
 }

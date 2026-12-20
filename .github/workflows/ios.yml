@@ -36,7 +36,7 @@ jobs:
         if: github.ref == 'refs/heads/codex/vision-lecture-locale-etape-0'
         run: |
           cp ios/NoteFlow/LexiqueScan.txt "$RUNNER_TEMP/"
-          xcrun --sdk macosx swiftc -swift-version 5 ios/NoteFlow/{HandwritingReader,ScanTokens,ScanVocabulary,SchemaDetector}.swift scripts/test-lecture.swift -o "$RUNNER_TEMP/test-lecture"
+          xcrun --sdk macosx swiftc -swift-version 5 ios/NoteFlow/{HandwritingReader,ScanTokens,ScanVocabulary,SchemaDetector,ScanStructure}.swift scripts/test-lecture.swift -o "$RUNNER_TEMP/test-lecture"
           "$RUNNER_TEMP/test-lecture"
           sed -i '' 's/WKAppBoundDomains: \[noteflow-silk-kappa.vercel.app\]/WKAppBoundDomains: [noteflow-silk-kappa.vercel.app, noteflow-git-codex-vision-lecture-local-07099c-eliass-projects1.vercel.app]/' ios/project.yml
           sed -i '' '/SWIFT_VERSION:/a\
