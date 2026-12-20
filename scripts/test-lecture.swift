@@ -73,6 +73,34 @@ struct LectureTests {
         let sj = HandwritingReader.schemaJSON(CGRect(x: 0.3, y: 0.55, width: 0.4, height: 0.25), lines: [outside], inside: [label, outside])
         let labels = sj["labels"] as! [[String: Any]]
         precondition(labels.count == 1 && labels[0]["text"] as? String == "L1", "étiquettes : \(labels)")
+        // Documents d'une fiche d'exercices (mise en page de la fiche d'EMC : trois docs en haut, Doc 4 en bas à gauche, Q4 à côté)
+        let L = { (t: String, x: CGFloat, y: CGFloat, w: CGFloat) in ScanDocuments.Line(text: t, box: CGRect(x: x, y: y, width: w, height: 0.012)) }
+        let sheet = [
+            L("Partie 1 : Garantir et définir les libertés", 0.35, 0.04, 0.3),
+            L("Doc 1 : La conquête des libertés", 0.12, 0.08, 0.2), L("1789 Déclaration des droits de l'Homme", 0.14, 0.11, 0.2),
+            L("2013 Loi sur le mariage pour tous", 0.14, 0.26, 0.2),
+            L("Doc 2 : Extrait de la déclaration", 0.4, 0.075, 0.2), L("Art. 1er. Tous les êtres humains naissent libres", 0.38, 0.12, 0.22),
+            L("bienfaits qui en résultent.", 0.38, 0.3, 0.15),
+            L("Doc 3 : Les principes fondamentaux", 0.63, 0.075, 0.2), L("Préambule : le peuple français proclame", 0.68, 0.1, 0.2),
+            L("Vocabulaire", 0.7, 0.2, 0.1), L("Liberté collective : une liberté exercée", 0.62, 0.27, 0.25),
+            L("Q 1, doc 1 : Quel est le premier texte garantissant la liberté", 0.12, 0.34, 0.7),
+            L("C'est la déclaration des droits de l'homme", 0.12, 0.36, 0.6),
+            L("Q 2, doc 2 : Complète le tableau suivant", 0.1, 0.4, 0.5),
+            L("Doc 4 : Les français et les libertés", 0.1, 0.55, 0.25), L("Importance accordée à chaque liberté", 0.1, 0.57, 0.2),
+            L("Q4, Relèves quelles sont les 2 libertés les plus importantes", 0.38, 0.555, 0.5),
+            L("Pour les français les 2 libertés les plus importantes", 0.38, 0.575, 0.5),
+            L("Q5, Propose une définition de ces deux libertés", 0.38, 0.62, 0.5),
+            L("La liberté religieuse", 0.1, 0.73, 0.15), L("Source : Sondage Ipsos, 2019.", 0.1, 0.77, 0.2),
+        ]
+        let docs = ScanDocuments.find(sheet)
+        precondition(docs.map { $0["n"] as! Int } == [1, 2, 3, 4], "documents : \(docs)")
+        let frame = { (i: Int) -> CGRect in let b = docs[i]["box"] as! [Double]; return CGRect(x: b[0], y: b[1], width: b[2], height: b[3]) }
+        precondition(frame(0).maxX < 0.4 && frame(0).maxY < 0.34 && frame(0).maxY > 0.27, "doc 1 : \(frame(0))")
+        precondition(frame(1).minX > 0.36 && frame(1).maxX < 0.63 && frame(1).maxY < 0.34, "doc 2 : \(frame(1))")
+        precondition(frame(2).maxX > 0.86 && frame(2).maxY > 0.28 && frame(2).maxY < 0.34, "doc 3 : \(frame(2))")
+        precondition(frame(3).maxX < 0.38 && frame(3).maxY > 0.78 && frame(3).maxY < 0.82, "doc 4 : \(frame(3))")
+        precondition((docs[1]["text"] as! String).contains("Tous les êtres humains") && !(docs[1]["text"] as! String).contains("Q 1"), "texte du doc 2")
+        precondition(ScanDocuments.find([L("What can you find in a locker?", 0.1, 0.1, 0.5)]).isEmpty, "pas de « Doc » : pas de document")
         // Règles de repérage : les cas de test de ScanRules.json avec le vrai moteur d'iOS (ICU)
         let rulesURL = URL(fileURLWithPath: "ios/NoteFlow/ScanRules.json")
         guard let rules = ScanStructure.load(rulesURL),

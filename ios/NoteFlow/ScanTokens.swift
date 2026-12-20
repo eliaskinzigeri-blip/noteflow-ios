@@ -15,9 +15,12 @@ extension HandwritingReader {
         var schemas: [[String: Any]] = []
         /// Titre, définitions et exercices repérés dans le texte (ScanStructure)
         var structure = ScanStructure.Result()
+        /// Documents d'une fiche d'exercices (ScanDocuments) : { "n", "title", "text", "kind", "box" }
+        var documents: [[String: Any]] = []
         var json: [String: Any] {
             var out: [String: Any] = ["tokens": tokens, "confidence": confidence, "ms": ms]
             if !schemas.isEmpty { out["schemas"] = schemas }
+            if !documents.isEmpty { out["documents"] = documents }
             return out.merging(structure.json) { a, _ in a }
         }
     }
@@ -35,6 +38,8 @@ extension HandwritingReader {
         // Schémas de toutes les pages, avec leur numéro de page (comme ceux de Gemini)
         let schemas = pages.enumerated().flatMap { n, page in page.schemas.map { $0.merging(["page": n + 1]) { a, _ in a } } }
         if !schemas.isEmpty { json["schemas"] = schemas }
+        let documents = pages.enumerated().flatMap { n, page in page.documents.map { $0.merging(["page": n + 1]) { a, _ in a } } }
+        if !documents.isEmpty { json["documents"] = Array(documents.prefix(8)) }
         // Titre de la première page qui en a un ; définitions et exercices de toutes les pages (avec leur numéro de page)
         if pages.count == 1, let kind = pages[0].structure.kind { json["kind"] = kind }   // plusieurs pages : dans byPage
         if let title = pages.filter({ $0.structure.kind == nil }).compactMap(\.structure.title).first { json["title"] = title }
@@ -184,7 +189,16 @@ extension HandwritingReader {
                            alternatives: alternatives, infer: true)
         var page = Page(tokens: result.tokens, confidence: result.confidence,
                         ms: Int((ProcessInfo.processInfo.systemUptime-start)*1000))
-        page.schemas = found.map { schemaJSON($0, lines: lines, inside: all) }
+        // Documents « Doc 1, Doc 2… » d'une fiche d'exercices ; un graphique d'un document n'est pas un schéma de cours
+        page.documents = ScanDocuments.find(all.map {
+            ScanDocuments.Line(text: typography($0.text).trimmingCharacters(in: .whitespacesAndNewlines), box: topDown($0.box))
+        })
+        let frames = page.documents.compactMap { d -> CGRect? in
+            guard let b = d["box"] as? [Double], b.count == 4 else { return nil }
+            return CGRect(x: b[0], y: b[1], width: b[2], height: b[3])
+        }
+        page.schemas = found.filter { s in !frames.contains { $0.contains(CGPoint(x: s.midX, y: s.midY)) } }
+            .map { schemaJSON($0, lines: lines, inside: all) }
         page.structure = ScanStructure.analyze(result.tokens)
         return page
     }
