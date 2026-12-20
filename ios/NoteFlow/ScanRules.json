@@ -1,0 +1,195 @@
+{
+ "definition": [
+  "(?i)\\b(?:est|sont)\\s+(?:appel[eé]e?s?|nomm[eé]e?s?)\\s+(?:(?:un|une|des|le|la|les)\\s+|l['’])?[«\"“]?\\s*(?<terme>[\\p{L}0-9'’\\-]+(?:\\s+[\\p{L}0-9'’\\-]+){0,4}?)\\s*[»\"”]?(?=\\s*(?:[.,;:!?()]|\\b(?:qui|que|dont|car|parce|lorsque|quand|si|o[uù])\\b|$))",
+  "(?i)\\bon\\s+(?:appelle|nomme)\\s+(?:(?:un|une|le|la|les)\\s+|l['’])?[«\"“]?\\s*(?<terme>[\\p{L}0-9'’\\-]+(?:\\s+[\\p{L}0-9'’\\-]+){0,4}?)\\s*[»\"”]?(?=\\s+(?:un|une|des|le|la|les|l['’]|tout|toute|celui|celle|ce)\\b|\\s*[:,])",
+  "(?im)^\\s*(?:(?:un|une|le|la|les)\\s+|l['’])?(?<terme>(?!(?:exemple|remarque|introduction|conclusion|vocabulaire|d[eé]finition|mot[-\\s]?cl[eé]|lexique|correction|corrig[eé]|r[eé]sultats?|probl[eé]matique|activit[eé]|exercice|question|doc(?:ument)?|chap(?:itre)?|observation|interpr[eé]tation|hypoth[eè]se|protocole|mat[eé]riel|bilan|rappel|m[eé]thode|attention|note|objectif|r[eé]ponse|solution|th[eè]me|sujet|date)\\b)[\\p{L}][\\p{L}0-9'’\\-\\s]{1,50}?)\\s*:\\s+(?=(?!c['’]est\\b)[\\p{L}\\d].{6,})",
+  "(?im)^\\s*(?:(?:un|une|le|la|les)\\s+|l['’])?(?<terme>(?!(?:il|elle|ils|elles|on|ce|c['’]|cela|ceci|[cç]a|qui|que|dont|dans|pour|avec|sans|sur|sous|entre|une\\s+partie|le\\s+fait|figure|sch[eé]ma|doc(?:ument)?|question|r[eé]ponse|tableau|graphique)\\b)[\\p{L}][\\p{L}0-9'’\\-]*(?:\\s+(?!(?:est|sont|situ[eé]e?s?|qui|que|o[uù])\\b)[\\p{L}0-9'’\\-]+){0,3})\\s+est\\s+(?:un|une|le|la|l['’])\\s*(?=[\\p{L}\\d]+\\s+[\\p{L}\\d]+\\s+[\\p{L}\\d]+)",
+  "(?im)^\\s*[\\p{L}][^\\r\\n]{20,}?\\s+est\\s+(?:(?:un|une|le|la)\\s+|l['’])(?<terme>(?!(?:exemple|cas|fait|moment|probl[eè]me|solution|r[eé]ponse|chose)\\b)[\\p{L}][\\p{L}0-9'’\\-]*(?:\\s+[\\p{L}0-9'’\\-]+){0,2}?)(?=\\s*(?:[.;!?]|$))",
+  "(?i)(?:^|[:,;]\\s*)c['’]est\\s+(?:(?:un|une|le|la|les)\\s+|l['’])(?<terme>(?!(?:exemple|cas|fait|moment|jour|tout|rien|chose|pourquoi|vrai|faux)\\b)[\\p{L}][\\p{L}0-9'’\\-]*(?:\\s+[\\p{L}0-9'’\\-]+){0,3}?)(?=\\s*[.,;!?]|$)",
+  "(?im)^\\s*(?:(?:un|une|le|la|les)\\s+|l['’])?(?<terme>(?!(?:il|elle|ils|elles|on|ce|c['’]|cela|ceci|[cç]a|qui|figure|sch[eé]ma|doc(?:ument)?|question|r[eé]ponse|tableau|graphique)\\b)[\\p{L}][\\p{L}0-9'’\\-]*(?:\\s+[\\p{L}0-9'’\\-]+){0,3}?)\\s+(?:d[eé]signe|signifie)\\s+(?=[\\p{L}\\d].{6,})",
+  "(?im)^\\s*(?:(?:un|une|le|la|les)\\s+|l['’])?(?<terme>(?!(?:il|elle|ils|elles|on|ce|c['’]|cela|ceci|[cç]a|qui|figure|sch[eé]ma|doc(?:ument)?|question|r[eé]ponse|tableau|graphique)\\b)[\\p{L}][\\p{L}0-9'’\\-]*(?:\\s+[\\p{L}0-9'’\\-]+){0,3}?)\\s+correspond\\s+(?:[aà]|au|aux)\\s+(?=[\\p{L}\\d].{6,})"
+ ],
+ "vocabulaire": [
+  "(?i)(?<![\\*\\p{L}])(?:(?:un|une|le|la|les|du|des|de)\\s+|l['’])?(?<terme>[\\p{L}][\\p{L}0-9'’\\-]*(?:\\s+[\\p{L}0-9'’\\-]+){0,2}?[\\p{L}])\\s*\\*(?!\\*|\\s+\\d)(?=[\\s.,;:!?)]|$)",
+  "(?im)^\\s*(?:vocabulaire|lexique|d[eé]finition(?:s)?|mots?[-\\s]?cl[eé]s?)\\s*:\\s*(?<terme>[\\p{L}0-9'’\\-\\s]{2,50}?)\\s*[:—\\-]",
+  "(?im)^\\s*(?:vocabulaire|lexique|d[eé]finition(?:s)?|mots?[-\\s]?cl[eé]s?)\\s*(?::\\s*(?<terme>[^\\r\\n]+?))?\\s*$"
+ ],
+ "titre": [
+  "(?im)^\\s*(?:chapitre|chap\\.?|th[eè]me|s[eé]quence|le[cç]on|s[eé]ance)\\s+(?:[a-z]{0,3}\\d+|[ivxlcdm]+|\\d+)(?:\\s*[:\\-.–—]?\\s*[^\\r\\n]*)?$",
+  "(?m)^\\s*(?:I|II|III|IV|V|VI|VII|VIII|IX|X|XI|XII)\\s*[.)\\-:]\\s*(?:[^\\r\\n]+)?$",
+  "(?m)^\\s*[A-H]\\s*[.)]\\s*(?:[^\\r\\n]+)?$",
+  "(?m)^\\s*\\d{1,2}(?:\\.\\d{1,2})?\\s*[.)]\\s*(?:[^\\r\\n]+)?$",
+  "(?im)^\\s*(?:introduction|conclusion|probl[eé]matique|bilan|synth[eè]se|rappel|objectifs?)\\s*(?:[:\\-–—]\\s*[^\\r\\n]*|(?:comment|pourquoi|quels?|quelles?|en\\s+quoi)\\b[^\\r\\n]*)?$",
+  "(?im)^\\s*(?:loi\\s+(?:d['’]|de\\s+|des\\s+|du\\s+)[^\\r\\n]{2,60}|propri[eé]t[eé](?:\\s+\\d+|\\s*[:\\-–—][^\\r\\n]*)?|th[eé]or[eè]me(?:\\s+(?:de\\s+|d['’])[^\\r\\n]{2,50}|\\s*[:\\-–—][^\\r\\n]*)?|r[eé]ciproque\\s+(?:du\\s+)?th[eé]or[eè]me[^\\r\\n]{0,50})\\s*$",
+  "(?im)^\\s*(?:remarque(?:s)?|exemple(?:s)?|r[eé]sultats?(?:\\s+des\\s+mesures)?|observation(?:s)?|interpr[eé]tation|hypoth[eè]se(?:s)?|protocole(?:\\s+exp[eé]rimental)?|mat[eé]riel)(?:\\s+\\d+)?\\s*(?::\\s*[^\\r\\n]*)?$"
+ ],
+ "exercice": [
+  "(?im)^\\s*(?:exercice|ex\\.?)\\s*(?:n[°o]?\\s*)?(?<numero>\\d+[a-z]?)(?:\\s*(?:p\\.?|page)\\s*(?<page>\\d+))?(?:\\s*[:\\-.–—]\\s*[^\\r\\n]*)?\\s*$",
+  "(?im)^\\s*(?:activit[eé]|tp|td|dm|ds|fiche)\\s*(?:n[°o]?\\s*)?(?<numero>\\d+[a-z]?)(?:\\s*(?:p\\.?|page)\\s*(?<page>\\d+))?(?:\\s*[:\\-.–—]\\s*[^\\r\\n]*)?\\s*$",
+  "(?im)^\\s*(?:doc(?:ument)?\\.?)\\s*(?:n[°o]?\\s*)?(?<numero>\\d+[a-z]?|(?-i:[A-F])(?![\\p{L}]))(?:\\s*(?:p\\.?|page)\\s*(?<page>\\d+))?(?:\\s*[:\\-.–—]\\s*[^\\r\\n]*)?\\s*$",
+  "(?im)^\\s*(?:question|q\\.?)\\s*(?:n[°o]?\\s*)?(?<numero>\\d+[a-z]?)(?:\\s*[:\\-.–—)]\\s*[^\\r\\n]*)?\\s*$",
+  "(?im)^\\s*(?:corrig[eé]e?|correction)(?:\\s+(?:de\\s+l['’]|des\\s+|du\\s+)?(?:exercice|ex\\.?|activit[eé]|q\\.?)\\s*(?:n[°o]?\\s*)?(?<numero>\\d+[a-z]?))?(?:\\s*(?:p\\.?|page)\\s*(?<page>\\d+))?(?:\\s*[:\\-.–—]\\s*[^\\r\\n]*)?\\s*$"
+ ],
+ "tests": [
+  {
+   "regle": "definition",
+   "texte": "Dans un circuit en dérivation, la borne d'un dipôle à laquelle sont connectés au moins deux fils de connexion est appelée un nœud.",
+   "terme": "nœud"
+  },
+  {
+   "regle": "definition",
+   "texte": "Une partie d'un circuit en dérivation située entre deux nœuds est une branche.",
+   "terme": "branche"
+  },
+  {
+   "regle": "definition",
+   "texte": "Philosophe des Lumières : Au XVIIIème siècle, personne qui cherche à comprendre le monde par la raison",
+   "terme": "Philosophe des Lumières"
+  },
+  {
+   "regle": "definition",
+   "texte": "On appelle circuit en série un circuit électrique qui ne comporte qu'une seule boucle.",
+   "terme": "circuit en série"
+  },
+  {
+   "regle": "definition",
+   "texte": "Un ion est un atome qui a gagné ou perdu un ou plusieurs électrons.",
+   "terme": "ion"
+  },
+  {
+   "regle": "definition",
+   "texte": "La mitose est une division cellulaire qui donne deux cellules génétiquement identiques.",
+   "terme": "mitose"
+  },
+  {
+   "regle": "definition",
+   "texte": "La droite perpendiculaire à un segment passant par son milieu : c'est la médiatrice.",
+   "terme": "médiatrice"
+  },
+  {
+   "regle": "definition",
+   "texte": "La démocratie désigne un régime politique dans lequel le pouvoir appartient aux citoyens.",
+   "terme": "démocratie"
+  },
+  {
+   "regle": "definition",
+   "texte": "L'intensité correspond au débit de charges électriques traversant une section du circuit.",
+   "terme": "intensité"
+  },
+  {
+   "regle": "definition",
+   "texte": "Exode rural : Départ durable des habitants des campagnes vers les villes.",
+   "terme": "Exode rural"
+  },
+  {
+   "regle": "definition",
+   "texte": "Les cellules reproductrices mâles et femelles sont appelées des gamètes.",
+   "terme": "gamètes"
+  },
+  {
+   "regle": "definition",
+   "texte": "On appelle « aire urbaine » un ensemble de communes constitué d'un pôle urbain et de sa couronne périurbaine.",
+   "terme": "aire urbaine"
+  },
+  {
+   "regle": "definition",
+   "texte": "On observe que la lampe brille plus fortement lorsque l'on ajoute une pile.",
+   "terme": null
+  },
+  {
+   "regle": "definition",
+   "texte": "Exemple : 2x + 5 = 11 donc 2x = 6.",
+   "terme": null
+  },
+  {
+   "regle": "definition",
+   "texte": "On appelle les secours immédiatement en cas d'accident au laboratoire.",
+   "terme": null
+  },
+  {
+   "regle": "definition",
+   "texte": "C'est vraiment pratique pour calculer une longueur manquante.",
+   "terme": null
+  },
+  {
+   "regle": "vocabulaire",
+   "texte": "Au Moyen Âge, la féodalité* organise les liens entre seigneurs et vassaux.",
+   "terme": "féodalité"
+  },
+  {
+   "regle": "vocabulaire",
+   "texte": "La monarchie absolue* concentre tous les pouvoirs entre les mains du roi.",
+   "terme": "monarchie absolue"
+  },
+  {
+   "regle": "vocabulaire",
+   "texte": "Mot-clé : photosynthèse",
+   "terme": "photosynthèse"
+  },
+  {
+   "regle": "vocabulaire",
+   "texte": "Vocabulaire : laïcité",
+   "terme": "laïcité"
+  },
+  {
+   "regle": "vocabulaire",
+   "texte": "On calcule ensuite 3 * 5 = 15 cm².",
+   "terme": null
+  },
+  {
+   "regle": "titre",
+   "texte": "Chapitre H2 : L'Europe des Lumières",
+   "terme": "Chapitre H2 : L'Europe des Lumières"
+  },
+  {
+   "regle": "titre",
+   "texte": "Chap. G1 - L'urbanisation du monde",
+   "terme": "Chap. G1 - L'urbanisation du monde"
+  },
+  {
+   "regle": "titre",
+   "texte": "II. Les lois de l'électricité dans un circuit en dérivation",
+   "terme": "II. Les lois de l'électricité dans un circuit en dérivation"
+  },
+  {
+   "regle": "titre",
+   "texte": "Théorème de Pythagore :",
+   "terme": "Théorème de Pythagore :"
+  },
+  {
+   "regle": "titre",
+   "texte": "Résultats des mesures :",
+   "terme": "Résultats des mesures :"
+  },
+  {
+   "regle": "titre",
+   "texte": "Il a mesuré une tension de 6 V aux bornes de la lampe.",
+   "terme": null
+  },
+  {
+   "regle": "exercice",
+   "texte": "Ex. 4 p.112",
+   "terme": "Ex. 4 p.112"
+  },
+  {
+   "regle": "exercice",
+   "texte": "Exercice n°5 : Calculer la masse volumique du cuivre",
+   "terme": "Exercice n°5 : Calculer la masse volumique du cuivre"
+  },
+  {
+   "regle": "exercice",
+   "texte": "Activité 2 : Identifier les plaques lithosphériques",
+   "terme": "Activité 2 : Identifier les plaques lithosphériques"
+  },
+  {
+   "regle": "exercice",
+   "texte": "Document 2 : Extraits de la Déclaration des droits de l'homme",
+   "terme": "Document 2 : Extraits de la Déclaration des droits de l'homme"
+  },
+  {
+   "regle": "exercice",
+   "texte": "Document sur la Première Guerre mondiale vu en classe.",
+   "terme": null
+  }
+ ]
+}

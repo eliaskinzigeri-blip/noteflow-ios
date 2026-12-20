@@ -1,0 +1,2855 @@
+# physique-chimie
+état solide
+état liquide
+état gazeux
+changement d'état
+fusion
+solidification
+vaporisation
+évaporation
+ébullition
+condensation
+liquéfaction
+sublimation
+palier de température
+température de fusion
+température d'ébullition
+corps pur
+mélange homogène
+mélange hétérogène
+miscible
+non miscible
+décantation
+filtration
+filtrat
+résidu
+distillation
+distillat
+chromatographie
+dissolution
+soluté
+solvant
+solution aqueuse
+solution saturée
+solubilité
+masse volumique
+densité
+éprouvette graduée
+balance électronique
+tare
+erlenmeyer
+bécher
+ballon à fond plat
+ampoule à décanter
+réfrigérant à eau
+tube à essais
+verre de montre
+agitateur magnétique
+papier filtre
+entonnoir
+pipette jaugée
+fiole jaugée
+pression atmosphérique
+baromètre
+manomètre
+thermomètre
+compression
+détente
+expansibilité
+compressibilité
+atome
+molécule
+ion
+cation
+anion
+électron
+proton
+neutron
+noyau atomique
+nuage électronique
+numéro atomique
+modèle moléculaire
+formule chimique
+symbole chimique
+équation de réaction
+réactif
+produit de réaction
+transformation physique
+transformation chimique
+conservation de la masse
+conservation des atomes
+loi de Lavoisier
+Antoine Lavoisier
+combustion
+combustible
+comburant
+triangle du feu
+combustion complète
+combustion incomplète
+monoxyde de carbone
+dioxyde de carbone
+dioxygène
+diazote
+dihydrogène
+eau de chaux
+sulfate de cuivre anhydre
+test de reconnaissance
+flamme bleue
+flamme jaune
+résidu carboné
+corrosion
+rouille
+oxyde de fer
+solution acide
+solution basique
+solution neutre
+papier pH
+pH-mètre
+indicateur coloré
+jus de chou rouge
+ion hydrogène
+ion hydroxyde
+ion chlorure
+ion sodium
+ion cuivre
+ion fer
+nitrate d'argent
+soude
+hydroxyde de sodium
+acide chlorhydrique
+effervescence
+précipité
+précipité blanc
+précipité bleu
+précipité vert
+précipité rouille
+dilution
+pictogramme de danger
+blouse de laboratoire
+lunettes de protection
+circuit électrique
+circuit en série
+circuit en dérivation
+boucle simple
+maille
+nœud
+branche
+branche principale
+branche dérivée
+dipôle
+générateur
+pile
+accumulateur
+interrupteur ouvert
+interrupteur fermé
+lampe
+moteur électrique
+résistance
+résistor
+diode
+diode électroluminescente
+conducteur électrique
+isolant électrique
+court-circuit
+fusible
+disjoncteur
+sens conventionnel
+courant électrique
+intensité du courant
+ampèremètre
+borne COM
+calibre
+tension électrique
+voltmètre
+ohmmètre
+multimètre
+loi d'unicité de l'intensité
+loi d'additivité des intensités
+loi des nœuds
+loi d'unicité des tensions
+loi d'additivité des tensions
+loi des mailles
+loi d'Ohm
+Georg Ohm
+Alessandro Volta
+André-Marie Ampère
+dipôle ohmique
+caractéristique d'un dipôle
+puissance électrique
+énergie électrique
+effet Joule
+surintensité
+compteur électrique
+prise de terre
+fil de connexion
+pince crocodile
+schéma normalisé
+source d'énergie
+énergie renouvelable
+énergie fossile
+énergie thermique
+énergie mécanique
+énergie cinétique
+énergie potentielle
+énergie lumineuse
+énergie nucléaire
+énergie chimique
+énergie hydraulique
+énergie éolienne
+énergie solaire
+biomasse
+conversion d'énergie
+convertisseur
+chaîne énergétique
+diagramme énergétique
+conservation de l'énergie
+rendement énergétique
+transfert thermique
+alternateur
+turbine
+panneau photovoltaïque
+centrale hydroélectrique
+centrale nucléaire
+centrale thermique
+batterie
+pile à combustible
+distance de freinage
+distance d'arrêt
+distance de réaction
+sécurité routière
+trajectoire
+mouvement rectiligne
+mouvement circulaire
+mouvement curviligne
+mouvement uniforme
+mouvement accéléré
+mouvement ralenti
+relativité du mouvement
+référentiel
+référentiel terrestre
+référentiel géocentrique
+référentiel héliocentrique
+vitesse instantanée
+chronophotographie
+action mécanique
+action de contact
+action à distance
+diagramme objet-interaction
+force
+point d'application
+vecteur force
+dynamomètre
+actions réciproques
+gravitation universelle
+attraction gravitationnelle
+poids d'un corps
+intensité de la pesanteur
+Isaac Newton
+Galilée
+Nicolas Copernic
+Johannes Kepler
+système solaire
+planète tellurique
+planète gazeuse
+planète naine
+satellite naturel
+astéroïde
+comète
+étoile
+galaxie
+Voie lactée
+univers
+année-lumière
+Big Bang
+télescope
+éclipse solaire
+éclipse lunaire
+phase de la Lune
+source primaire
+objet diffusant
+faisceau lumineux
+rayon lumineux
+propagation rectiligne
+chambre noire
+ombre propre
+ombre portée
+cône d'ombre
+vitesse de la lumière
+spectre lumineux
+prisme optique
+dispersion de la lumière
+lumière blanche
+lumière monochromatique
+milieu transparent
+milieu translucide
+milieu opaque
+réfraction
+réflexion lumineuse
+onde sonore
+vibration
+milieu matériel
+vitesse du son
+fréquence sonore
+période temporelle
+infrason
+ultrason
+sonar
+échographie
+niveau sonore
+sonomètre
+pollution sonore
+réverbération
+volt
+V
+millivolt
+mV
+kilovolt
+kV
+ampère
+A
+milliampère
+mA
+ohm
+Ω
+kilohm
+kΩ
+mégohm
+MΩ
+watt
+W
+kilowatt
+kW
+mégawatt
+MW
+joule
+J
+kilojoule
+kJ
+wattheure
+Wh
+kilowattheure
+kWh
+newton
+N
+hertz
+Hz
+kilohertz
+kHz
+mégahertz
+MHz
+décibel
+dB
+pascal
+Pa
+hectopascal
+hPa
+kelvin
+K
+degré Celsius
+°C
+mètre par seconde
+m/s
+kilomètre par heure
+km/h
+gramme par centimètre cube
+g/cm³
+kilogramme par mètre cube
+kg/m³
+gramme par litre
+g/L
+pH
+H₂O
+CO₂
+O₂
+N₂
+H₂
+CH₄
+Na⁺
+Cl⁻
+Cu²⁺
+Fe²⁺
+Fe³⁺
+H⁺
+HO⁻
+# svt
+tectonique des plaques
+plaque lithosphérique
+lithosphère
+asthénosphère
+manteau terrestre
+croûte océanique
+croûte continentale
+noyau terrestre
+dorsale océanique
+fosse océanique
+zone de subduction
+divergence des plaques
+convergence des plaques
+coulissage
+séisme
+tremblement de terre
+foyer sismique
+épicentre
+faille géologique
+onde sismique
+sismographe
+sismogramme
+magnitude
+échelle de Richter
+échelle MSK
+tsunami
+volcanisme
+volcan effusif
+volcan explosif
+chambre magmatique
+magma
+lave
+nuée ardente
+dôme volcanique
+cône volcanique
+panache de cendres
+basalte
+granite
+roche sédimentaire
+érosion
+sédimentation
+aléa naturel
+vulnérabilité
+risque majeur
+plan de prévention
+norme parasismique
+météorologie
+climatologie
+atmosphère
+effet de serre
+gaz à effet de serre
+réchauffement climatique
+changement climatique
+albédo
+courant marin
+circulation thermohaline
+fonte des glaciers
+montée des eaux
+ressource naturelle
+développement durable
+nappe phréatique
+écosystème
+biotope
+biocénose
+facteur abiotique
+facteur biotique
+chaîne alimentaire
+réseau trophique
+producteur primaire
+consommateur
+décomposeur
+matière organique
+matière minérale
+sels minéraux
+chlorophylle
+chloroplaste
+photosynthèse
+stomate
+sève brute
+sève élaborée
+poil absorbant
+racine
+vaisseau conducteur
+symbiose
+mycorhize
+parasitisme
+mutualisme
+prédation
+biodiversité
+diversité génétique
+diversité spécifique
+espèce
+hybride
+classification phylogénétique
+attribut du vivant
+arbre de parenté
+groupes emboîtés
+ancêtre commun
+évolution des espèces
+sélection naturelle
+Charles Darwin
+Jean-Baptiste de Lamarck
+mutation génétique
+dérive génétique
+fossile
+crise biologique
+extinction massive
+espèce invasive
+espèce endémique
+aire protégée
+corridor écologique
+fréquence cardiaque
+fréquence respiratoire
+débit cardiaque
+débit ventilatoire
+rythme cardiaque
+consommation de dioxygène
+VO₂ max
+muscle strié
+fibre musculaire
+contraction musculaire
+alvéole pulmonaire
+trachée
+bronche
+bronchiole
+diaphragme
+hémoglobine
+globule rouge
+plasma sanguin
+plaquette sanguine
+artère
+veine
+capillaire sanguin
+ventricule
+oreillette
+valvule cardiaque
+circulation sanguine
+double circulation
+appareil digestif
+tube digestif
+glande digestive
+œsophage
+estomac
+intestin grêle
+côlon
+villosité intestinale
+suc digestif
+enzyme digestive
+amylase
+nutriment
+glucose
+acide aminé
+acide gras
+absorption intestinale
+microbiote intestinal
+flore intestinale
+prébiotique
+probiotique
+système nerveux
+système nerveux central
+encéphale
+cerveau
+cervelet
+moelle épinière
+nerf sensitif
+nerf moteur
+neurone
+axone
+dendrite
+synapse
+neurotransmetteur
+message nerveux
+potentiel d'action
+aire cérébrale
+réflexe
+arc réflexe
+organe sensoriel
+récepteur sensoriel
+organe effecteur
+plasticité cérébrale
+substance psychoactive
+addiction
+troubles du sommeil
+reproduction sexuée
+reproduction asexuée
+gamète
+spermatozoïde
+ovule
+fécondation interne
+fécondation externe
+cellule-œuf
+zygote
+embryon
+fœtus
+placenta
+cordon ombilical
+gestation
+accouchement
+puberté
+caractère sexuel primaire
+caractère sexuel secondaire
+hormone
+testostérone
+œstrogène
+progestérone
+FSH
+LH
+hypophyse
+ovaire
+testicule
+utérus
+trompe de Fallope
+cycle menstruel
+menstruation
+ovulation
+nidation
+contraception
+pilule contraceptive
+préservatif
+stérilet
+dispositif intra-utérin
+implant contraceptif
+contraception d'urgence
+IVG
+interruption volontaire de grossesse
+infection sexuellement transmissible
+IST
+VIH
+sida
+chlamydia
+papillomavirus
+génétique
+hérédité
+cellule eucaryote
+cellule procaryote
+membrane plasmique
+cytoplasme
+noyau cellulaire
+ADN
+acide désoxyribonucléique
+chromosome
+chromatide
+centromère
+caryotype
+paire de chromosomes
+chromosome sexuel
+gène
+allèle
+allèle dominant
+allèle récessif
+génotype
+phénotype
+mitose
+méiose
+brassage génétique
+anomalie chromosomique
+trisomie 21
+clonage
+OGM
+organisme génétiquement modifié
+Gregor Mendel
+Rosalind Franklin
+micro-organisme
+bactérie
+virus
+champignon microscopique
+protozoaire
+agent pathogène
+flore commensale
+contamination
+infection
+asepsie
+antisepsie
+stérilisation
+antibiotique
+antibiorésistance
+antibiogramme
+Alexander Fleming
+pénicilline
+Louis Pasteur
+pasteurisation
+système immunitaire
+barrière naturelle
+peau
+muqueuse
+réaction inflammatoire
+phagocytose
+phagocyte
+leucocyte
+globule blanc
+lymphocyte B
+lymphocyte T
+anticorps
+antigène
+complexe antigène-anticorps
+sérum
+séropositivité
+mémoire immunitaire
+vaccination
+vaccin
+rappel vaccinal
+immunothérapie
+allergie
+allergène
+ganglion lymphatique
+rate
+thymus
+moelle osseuse
+micromètre
+µm
+nanomètre
+nm
+kilocalorie
+kcal
+méthode expérimentale
+témoin expérimental
+observation microscopique
+microscope optique
+lame et lamelle
+grossissement
+objectif du microscope
+oculaire
+cellule animale
+cellule végétale
+paroi cellulosique
+vacuole
+membrane nucléaire
+pore nucléaire
+réplication de l'ADN
+division cellulaire
+phase de croissance
+caryotype humain
+chromatine
+allèle codominant
+arbre généalogique
+maladie génétique
+drépanocytose
+mucoviscidose
+groupe sanguin
+facteur rhésus
+pression artérielle
+pouls
+électrocardiogramme
+capacité pulmonaire
+échange gazeux
+surface d'échange
+réserve énergétique
+glycogène
+# technologie
+objet technique
+système technique
+système automatisé
+besoin utilisateur
+fonction d'usage
+fonction d'estime
+fonction principale
+fonction contrainte
+fonction technique
+solution technique
+diagramme bête à cornes
+diagramme pieuvre
+diagramme FAST
+cahier des charges fonctionnel
+CDCF
+critère d'appréciation
+niveau d'exigence
+flexibilité
+étude de faisabilité
+croquis
+schéma de principe
+schéma cinématique
+dessin technique
+perspective isométrique
+vue éclatée
+cotation
+tolérance dimensionnelle
+prototype
+maquette numérique
+revue de projet
+planification
+diagramme de Gantt
+jalon
+livrable
+tâche critique
+travail collaboratif
+brevet d'invention
+propriété intellectuelle
+innovation technologique
+obsolescence programmée
+écoconception
+analyse du cycle de vie
+ACV
+empreinte carbone
+recyclabilité
+valorisation des déchets
+éco-label
+ergonomie
+design industriel
+norme ISO
+norme CE
+matériau métallique
+matériau organique
+matériau minéral
+matériau composite
+polymère
+thermoplastique
+thermodurcissable
+élastomère
+alliage
+acier
+aluminium
+laiton
+titane
+bois massif
+contreplaqué
+verre trempé
+céramique
+fibre de carbone
+fibre de verre
+propriété mécanique
+dureté
+élasticité
+ductilité
+malléabilité
+résilience mécanique
+conductivité thermique
+conductivité électrique
+imperméabilité
+usinage
+tournage
+fraisage
+perçage
+pliage
+thermoformage
+moulage par injection
+découpe laser
+impression 3D
+fabrication additive
+fabrication soustractive
+filament PLA
+filament ABS
+résine photosensible
+tranchage
+slicer
+fichier STL
+commande numérique
+CNC
+assemblage démontable
+assemblage permanent
+soudage
+brasage
+rivetage
+vissage
+collage
+emboîtement
+liaison pivot
+liaison glissière
+liaison encastrement
+liaison hélicoïdale
+modélisation 3D
+CAO
+conception assistée par ordinateur
+DAO
+dessin assisté par ordinateur
+FAO
+fabrication assistée par ordinateur
+simulation numérique
+jumeau numérique
+chaîne d'énergie
+chaîne d'information
+bloc fonctionnel
+alimenter
+distribuer
+convertir
+transmettre
+acquérir
+traiter
+communiquer
+batterie lithium-ion
+réducteur de vitesse
+engrenage
+pignon
+crémaillère
+courroie
+poulie
+bielle-manivelle
+came
+vis sans fin
+vérin pneumatique
+vérin hydraulique
+moteur pas à pas
+servomoteur
+moteur à courant continu
+relais électromécanique
+transistor
+pont en H
+variateur de vitesse
+capteur TOR
+capteur analogique
+capteur numérique
+capteur ultrason
+capteur infrarouge
+photorésistance
+LDR
+thermistance
+accéléromètre
+gyroscope
+algorigramme
+organigramme de programmation
+pseudo-code
+microcontrôleur
+carte Arduino
+carte micro:bit
+Raspberry Pi
+broche numérique
+broche analogique
+GPIO
+signal logique
+état haut
+état bas
+modulation de largeur d'impulsion
+PWM
+convertisseur analogique-numérique
+CAN
+langage par blocs
+langage Python
+boucle infinie
+boucle conditionnelle
+structure alternative
+opérateur logique
+porte ET
+porte OU
+porte NON
+table de vérité
+variable globale
+variable locale
+tableau de données
+sous-programme
+temporisation
+interruption logicielle
+débogage
+programme embarqué
+robot autonome
+suiveur de ligne
+évitement d'obstacles
+actionneur
+buzzer
+afficheur LCD
+matrice de LED
+LED RVB
+DEL
+bouton-poussoir
+interrupteur fin de course
+potentiomètre
+résistance de tirage
+platine d'essai
+breadboard
+câble Dupont
+port USB
+port série
+téléversement
+réseau informatique
+réseau local
+LAN
+réseau étendu
+WAN
+topologie en étoile
+topologie maillée
+internet
+intranet
+extranet
+architecture client-serveur
+requête HTTP
+protocole TCP/IP
+protocole HTTP
+protocole HTTPS
+protocole DNS
+protocole DHCP
+adresse IP
+IPv4
+IPv6
+masque de sous-réseau
+passerelle par défaut
+adresse MAC
+paquet de données
+routage
+routeur
+commutateur réseau
+switch
+concentrateur
+point d'accès Wi-Fi
+câble Ethernet
+RJ45
+fibre optique
+onde radio
+Bluetooth
+NFC
+RFID
+objet connecté
+IoT
+domotique
+ville intelligente
+données personnelles
+métadonnées
+chiffrement
+cryptographie
+mot de passe robuste
+authentification à deux facteurs
+pare-feu
+antivirus
+rançongiciel
+hameçonnage
+phishing
+sauvegarde
+stockage en nuage
+cloud
+bande passante
+débit binaire
+bit
+octet
+kilooctet
+ko
+mégaoctet
+Mo
+gigaoctet
+Go
+téraoctet
+To
+mégabit par seconde
+Mbit/s
+gigabit par seconde
+Gbit/s
+code binaire
+hexadécimal
+HTML
+CSS
+URL
+navigateur web
+moteur de recherche
+chaîne de transmission
+rapport de transmission
+roue dentée
+poulie motrice
+poulie réceptrice
+tension de courroie
+guidage en rotation
+guidage en translation
+palier lisse
+roulement à billes
+degré de liberté
+schéma électrique
+circuit imprimé
+PCB
+fer à souder
+étain de soudure
+multimètre numérique
+alimentation stabilisée
+cellule photovoltaïque
+éolienne domestique
+stockage d'énergie
+supercondensateur
+rendement d'un moteur
+couple moteur
+vitesse de rotation
+tr/min
+capteur de température
+capteur d'humidité
+capteur de pression
+capteur de luminosité
+capteur de proximité
+capteur inductif
+capteur capacitif
+capteur à effet Hall
+écran tactile
+afficheur OLED
+servomécanisme
+bras robotisé
+effecteur robotique
+drone
+télémétrie
+liaison série
+liaison I2C
+protocole SPI
+bus de données
+Bluetooth Low Energy
+BLE
+Wi-Fi 6
+serveur web embarqué
+base de données
+requête SQL
+intelligence artificielle
+apprentissage automatique
+jeu de données
+capteur GPS
+module GSM
+carte SIM
+anonymisation des données
+# maths
+nombre entier
+entier naturel
+entier relatif
+nombre décimal
+nombre rationnel
+nombre irrationnel
+nombre réel
+opposé d'un nombre
+inverse d'un nombre
+valeur absolue
+droite graduée
+repérage sur une droite
+abscisse d'un point
+ordonnée d'un point
+repère orthogonal
+repère orthonormé
+comparaison de nombres
+encadrement
+troncature
+arrondi
+ordre de grandeur
+priorités opératoires
+distributivité simple
+double distributivité
+division euclidienne
+dividende
+diviseur
+quotient
+reste
+critère de divisibilité
+multiple
+diviseur commun
+PGCD
+PPCM
+nombre premier
+nombres premiers entre eux
+crible d'Ératosthène
+décomposition en facteurs premiers
+fraction
+numérateur
+dénominateur
+fraction irréductible
+simplification de fraction
+mise au même dénominateur
+produit en croix
+puissance d'un nombre
+exposant
+carré parfait
+cube d'un nombre
+racine carrée
+puissance de 10
+écriture scientifique
+notation scientifique
+préfixe multiplicatif
+règle des signes
+calcul littéral
+expression littérale
+variable mathématique
+constante
+substitution
+développer
+réduire
+factoriser
+facteur commun
+identité remarquable
+carré d'une somme
+carré d'une différence
+différence de deux carrés
+équation
+inconnue
+membre de gauche
+membre de droite
+solution d'une équation
+équation du premier degré
+équation produit nul
+facteur nul
+mise en équation
+inéquation
+inégalité
+sens d'une inégalité
+intervalle de solutions
+contre-exemple
+démonstration mathématique
+conjecture
+fonction numérique
+antécédent
+image d'un nombre
+tableau de valeurs
+courbe représentative
+représentation graphique
+fonction linéaire
+fonction affine
+coefficient directeur
+pente d'une droite
+ordonnée à l'origine
+proportionnalité
+coefficient de proportionnalité
+tableau de proportionnalité
+quatrième proportionnelle
+pourcentage
+taux d'évolution
+coefficient multiplicateur
+échelle d'un plan
+vitesse moyenne
+grandeur composée
+débit
+point géométrique
+droite
+demi-droite
+segment de droite
+milieu d'un segment
+droites sécantes
+droites perpendiculaires
+droites parallèles
+médiatrice d'un segment
+bissectrice d'un angle
+angle aigu
+angle obtus
+angle droit
+angle plat
+angle nul
+angles adjacents
+angles complémentaires
+angles supplémentaires
+angles opposés par le sommet
+angles alternes-internes
+angles correspondants
+somme des angles
+inégalité triangulaire
+triangle quelconque
+triangle isocèle
+triangle équilatéral
+triangle rectangle
+hypoténuse
+côté adjacent
+côté opposé
+hauteur d'un triangle
+médiane d'un triangle
+cercle circonscrit
+orthocentre
+centre de gravité
+quadrilatère
+trapèze
+parallélogramme
+losange
+rectangle
+carré
+diagonale
+périmètre
+aire du triangle
+aire du rectangle
+aire du carré
+aire du parallélogramme
+aire du losange
+aire du disque
+circonférence
+nombre pi
+π
+théorème de Pythagore
+réciproque du théorème de Pythagore
+contraposée du théorème de Pythagore
+théorème de Thalès
+réciproque du théorème de Thalès
+configuration de Thalès
+triangles semblables
+triangles égaux
+trigonométrie
+cosinus
+cos
+sinus
+sin
+tangente
+tan
+rapport trigonométrique
+symétrie axiale
+axe de symétrie
+symétrie centrale
+centre de symétrie
+translation
+vecteur de translation
+rotation
+centre de rotation
+angle de rotation
+homothétie
+rapport d'homothétie
+agrandissement
+réduction
+frise géométrique
+pavage
+solide géométrique
+polyèdre
+face d'un solide
+arête
+sommet
+patron d'un solide
+perspective cavalière
+cube
+pavé droit
+parallélépipède rectangle
+prisme droit
+cylindre de révolution
+pyramide
+pyramide régulière
+cône de révolution
+sphère
+boule
+grand cercle
+section plane
+section d'un solide
+aire latérale
+aire totale
+volume du cube
+volume du pavé
+volume du prisme
+volume du cylindre
+volume de la pyramide
+volume du cône
+volume de la boule
+millimètre
+mm
+centimètre
+cm
+décimètre
+dm
+mètre
+m
+kilomètre
+km
+centimètre carré
+cm²
+mètre carré
+m²
+kilomètre carré
+km²
+hectare
+ha
+centimètre cube
+cm³
+décimètre cube
+dm³
+mètre cube
+m³
+millilitre
+mL
+centilitre
+cL
+décilitre
+dL
+litre
+L
+degré d'angle
+°
+radian
+rad
+série statistique
+population statistique
+individu statistique
+caractère qualitatif
+caractère quantitatif
+effectif
+effectif total
+fréquence statistique
+moyenne arithmétique
+moyenne pondérée
+médiane
+étendue statistique
+premier quartile
+troisième quartile
+écart interquartile
+diagramme en bâtons
+diagramme circulaire
+histogramme
+nuage de points
+tableur
+feuille de calcul
+cellule de tableur
+formule de tableur
+expérience aléatoire
+issue aléatoire
+univers des possibles
+événement aléatoire
+événement élémentaire
+événement certain
+événement impossible
+événement contraire
+événements incompatibles
+équiprobabilité
+probabilité d'un événement
+arbre des possibles
+arbre pondéré
+tableau à double entrée
+fréquence observée
+simulation aléatoire
+algorithme
+programme Scratch
+lutin
+arrière-plan
+bloc d'instruction
+boucle répéter
+boucle pour toujours
+instruction conditionnelle
+coordonnées cartésiennes
+Pythagore
+Thalès de Milet
+Euclide
+Archimède
+Al-Khwarizmi
+Ératosthène
+René Descartes
+Blaise Pascal
+Pierre de Fermat
+Leonhard Euler
+Carl Friedrich Gauss
+Sophie Germain
+Ada Lovelace
+Alan Turing
+Maryam Mirzakhani
+calcul mental
+ordre des opérations
+parenthèses emboîtées
+somme algébrique
+produit algébrique
+quotient exact
+valeur approchée
+troncature au dixième
+arrondi au centième
+inverse multiplicatif
+puissance négative
+exposant entier
+racine carrée exacte
+produit de deux puissances
+quotient de deux puissances
+fonction constante
+fonction croissante
+fonction décroissante
+tableau de signes
+résolution graphique
+intersection de droites
+droites confondues
+droites strictement parallèles
+angle au centre
+angle inscrit
+arc de cercle
+corde d'un cercle
+tangente à un cercle
+polygone régulier
+pentagone
+hexagone
+octogone
+prisme triangulaire
+tronc de cône
+inverse d'un quotient
+# francais
+classe grammaticale
+nature d'un mot
+nom commun
+nom propre
+déterminant défini
+déterminant indéfini
+déterminant possessif
+déterminant démonstratif
+déterminant numéral
+déterminant interrogatif
+déterminant exclamatif
+adjectif qualificatif
+adjectif épithète
+adjectif attribut
+pronom personnel
+pronom possessif
+pronom démonstratif
+pronom relatif
+pronom indéfini
+pronom interrogatif
+verbe d'état
+verbe d'action
+verbe transitif
+verbe intransitif
+verbe pronominal
+verbe impersonnel
+auxiliaire être
+auxiliaire avoir
+semi-auxiliaire
+adverbe
+préposition
+conjonction de coordination
+conjonction de subordination
+interjection
+onomatopée
+groupe nominal
+GN
+expansion du nom
+complément du nom
+proposition subordonnée relative
+antécédent du pronom
+sujet du verbe
+sujet inversé
+sujet grammatical
+COD
+complément d'objet direct
+COI
+complément d'objet indirect
+COS
+complément d'objet second
+attribut du sujet
+attribut du COD
+complément d'agent
+complément circonstanciel
+CC de temps
+CC de lieu
+CC de manière
+CC de cause
+CC de conséquence
+CC de but
+CC d'opposition
+CC de condition
+CC de comparaison
+phrase simple
+phrase complexe
+phrase verbale
+phrase non verbale
+phrase déclarative
+phrase interrogative
+phrase injonctive
+phrase exclamative
+forme affirmative
+forme négative
+forme passive
+voix active
+voix passive
+forme emphatique
+forme impersonnelle
+juxtaposition
+coordination
+subordination
+proposition indépendante
+proposition principale
+proposition subordonnée
+subordonnée conjonctive
+subordonnée complétive
+subordonnée circonstancielle
+subordonnée interrogative indirecte
+discours direct
+discours indirect
+discours indirect libre
+verbe introducteur
+guillemets
+tiret de dialogue
+ponctuation forte
+virgule
+point-virgule
+deux-points
+points de suspension
+conjugaison
+radical
+terminaison
+marque de personne
+marque de temps
+mode indicatif
+mode subjonctif
+mode impératif
+mode conditionnel
+mode infinitif
+mode participe
+mode gérondif
+présent de l'indicatif
+imparfait
+passé simple
+futur simple
+passé composé
+plus-que-parfait
+passé antérieur
+futur antérieur
+présent du subjonctif
+imparfait du subjonctif
+passé du subjonctif
+conditionnel présent
+conditionnel passé
+impératif présent
+participe présent
+participe passé
+valeur des temps
+présent d'énonciation
+présent de vérité générale
+présent de narration
+imparfait de description
+imparfait d'habitude
+passé simple de premier plan
+concordance des temps
+accord sujet-verbe
+accord du participe passé
+homophone grammatical
+homophone lexical
+paronyme
+antonyme
+synonyme
+champ lexical
+réseau lexical
+famille de mots
+préfixe
+suffixe
+dérivation lexicale
+composition lexicale
+étymologie
+racine latine
+racine grecque
+néologisme
+registre soutenu
+registre courant
+registre familier
+roman d'aventures
+roman de chevalerie
+roman réaliste
+roman naturaliste
+roman épistolaire
+roman policier
+roman d'anticipation
+science-fiction
+dystopie
+utopie
+nouvelle réaliste
+nouvelle fantastique
+nouvelle à chute
+conte merveilleux
+conte philosophique
+fable
+apologue
+autobiographie
+pacte autobiographique
+mémoires
+journal intime
+autoportrait
+autofiction
+récit de voyage
+épopée
+poésie lyrique
+poésie engagée
+poème en prose
+calligramme
+sonnet
+alexandrin
+décasyllabe
+octosyllabe
+hémistiche
+césure
+diérèse
+synérèse
+enjambement
+rejet
+contre-rejet
+strophe
+quatrain
+tercet
+distique
+rime suivie
+rime croisée
+rime embrassée
+rime riche
+rime suffisante
+rime pauvre
+allitération
+assonance
+pièce de théâtre
+tragédie classique
+comédie
+drame romantique
+farce
+vaudeville
+acte théâtral
+scène d'exposition
+nœud dramatique
+péripétie
+coup de théâtre
+dénouement
+tirade
+monologue
+dialogue
+stichomythie
+aparté
+didascalie
+quiproquo
+comique de mots
+comique de gestes
+comique de situation
+comique de caractère
+comique de répétition
+règle des trois unités
+vraisemblance
+bienséance
+catharsis
+narrateur omniscient
+narrateur interne
+narrateur externe
+point de vue interne
+point de vue externe
+focalisation zéro
+incipit
+ellipse narrative
+analepse
+prolepse
+péritexte
+argumentation
+thèse
+argument
+exemple argumentatif
+connecteur logique
+connecteur temporel
+connecteur spatial
+réfutation
+concession
+ironie
+antiphrase
+satire
+caricature
+pamphlet
+plaidoyer
+réquisitoire
+lettre ouverte
+figure de style
+comparaison
+métaphore
+métaphore filée
+personnification
+allégorie
+métonymie
+synecdoque
+hyperbole
+euphémisme
+litote
+gradation
+anaphore
+accumulation
+énumération
+antithèse
+oxymore
+parallélisme
+chiasme
+périphrase
+question rhétorique
+apostrophe
+tonalité lyrique
+tonalité tragique
+tonalité pathétique
+tonalité comique
+tonalité ironique
+tonalité épique
+tonalité fantastique
+tonalité polémique
+article de presse
+fait divers
+éditorial
+tribune
+une de journal
+manchette
+chapeau d'article
+dépêche
+source d'information
+infox
+liberté de la presse
+Chrétien de Troyes
+François Rabelais
+Pierre de Ronsard
+Joachim du Bellay
+Michel de Montaigne
+William Shakespeare
+Jean de La Fontaine
+Molière
+Jean Racine
+Pierre Corneille
+Madame de La Fayette
+Charles Perrault
+Beaumarchais
+Marivaux
+Victor Hugo
+Honoré de Balzac
+Gustave Flaubert
+Émile Zola
+Guy de Maupassant
+Charles Baudelaire
+Arthur Rimbaud
+Paul Verlaine
+Stendhal
+George Sand
+Alfred de Musset
+Edmond Rostand
+Jules Verne
+Marcel Pagnol
+Colette
+Guillaume Apollinaire
+Blaise Cendrars
+Louis Aragon
+Paul Éluard
+Robert Desnos
+Jean Anouilh
+Eugène Ionesco
+Albert Camus
+Jean-Paul Sartre
+Simone de Beauvoir
+Romain Gary
+Nathalie Sarraute
+Annie Ernaux
+Primo Levi
+Anne Frank
+George Orwell
+Ray Bradbury
+Mary Shelley
+Edgar Allan Poe
+Agatha Christie
+Robert Louis Stevenson
+Daniel Defoe
+Jonathan Swift
+Jean Giono
+Marguerite Duras
+Boris Vian
+René Char
+Jacques Prévert
+# histoire
+Empire byzantin
+Constantinople
+Justinien
+Sainte-Sophie
+christianisme orthodoxe
+schisme de 1054
+Empire carolingien
+Charlemagne
+Aix-la-Chapelle
+missi dominici
+sacre de l'an 800
+traité de Verdun
+naissance de l'islam
+Mahomet
+hégire
+Coran
+La Mecque
+Médine
+mosquée
+califat
+calife
+Omeyyades
+Abbassides
+Bagdad
+croisade
+reconquista
+ordre seigneurial
+féodalité
+seigneur
+vassal
+suzerain
+fief
+hommage féodal
+château fort
+donjon
+paysan
+serf
+vilain
+corvée
+banalités
+cens
+réserve seigneuriale
+tenure
+jachère
+assolement triennal
+Église catholique
+clergé régulier
+clergé séculier
+abbaye
+monastère
+dîme
+hérésie
+Inquisition
+charte de franchise
+commune médiévale
+foire de Champagne
+corporation
+bourgeoisie urbaine
+cathédrale gothique
+art roman
+dynastie capétienne
+Hugues Capet
+Philippe Auguste
+bataille de Bouvines
+Saint Louis
+guerre de Cent Ans
+Jeanne d'Arc
+Charles VII
+Valois
+État monarchique
+ordonnance de Villers-Cotterêts
+Grandes Découvertes
+Christophe Colomb
+Vasco de Gama
+Fernand de Magellan
+conquistador
+Hernán Cortés
+Francisco Pizarro
+Empire aztèque
+Empire inca
+échange colombien
+Humanisme
+Renaissance artistique
+Léonard de Vinci
+Michel-Ange
+Érasme
+imprimerie
+Gutenberg
+François Ier
+château de Chambord
+Réforme protestante
+Martin Luther
+Jean Calvin
+Contre-Réforme
+concile de Trente
+guerres de Religion
+massacre de la Saint-Barthélemy
+Henri IV
+édit de Nantes
+Louis XIII
+cardinal de Richelieu
+Louis XIV
+monarchie absolue
+absolutisme de droit divin
+château de Versailles
+Jean-Baptiste Colbert
+révocation de l'édit de Nantes
+Charles Quint
+Soliman le Magnifique
+Empire ottoman
+commerce triangulaire
+traite négrière
+esclavage
+Code noir
+plantation coloniale
+bourgeoisie marchande
+port négrier
+Nantes
+Bordeaux
+siècle des Lumières
+philosophie des Lumières
+Encyclopédie
+Voltaire
+Montesquieu
+Denis Diderot
+Jean-Jacques Rousseau
+Jean le Rond d'Alembert
+Émilie du Châtelet
+Olympe de Gouges
+despotisme éclairé
+séparation des pouvoirs
+souveraineté populaire
+contrat social
+société d'ordres
+clergé
+noblesse
+tiers état
+privilèges fiscaux
+taille
+gabelle
+cahiers de doléances
+États généraux
+Serment du Jeu de paume
+prise de la Bastille
+14 juillet 1789
+Grande Peur
+abolition des privilèges
+nuit du 4 août
+Déclaration des droits de l'homme et du citoyen
+DDHC
+monarchie constitutionnelle
+fuite à Varennes
+Sans-culottes
+Girondins
+Montagnards
+Maximilien de Robespierre
+Georges Danton
+Première République
+21 septembre 1792
+bataille de Valmy
+Convention nationale
+Terreur
+guillotine
+abolition de l'esclavage de 1794
+Directoire
+coup d'État du 18 Brumaire
+Napoléon Bonaparte
+Consulat
+Premier Empire
+Code civil
+préfet
+lycée
+Légion d'honneur
+concordat de 1801
+bataille d'Austerlitz
+bataille de Waterloo
+congrès de Vienne
+révolution industrielle
+machine à vapeur
+James Watt
+charbon
+sidérurgie
+chemin de fer
+locomotive
+bourgeoisie industrielle
+prolétariat
+classe ouvrière
+urbanisation industrielle
+travail des enfants
+grève ouvrière
+syndicat
+loi Ollivier
+socialisme
+Karl Marx
+capitalisme industriel
+abolition de 1848
+Victor Schœlcher
+conquête coloniale
+empire colonial
+colonie de peuplement
+colonie d'exploitation
+protectorat
+code de l'indigénat
+mission civilisatrice
+exposition coloniale
+conférence de Berlin
+partage de l'Afrique
+Restauration
+monarchie de Juillet
+révolution de 1848
+Deuxième République
+suffrage universel masculin
+Louis-Napoléon Bonaparte
+Second Empire
+Napoléon III
+haussmannisation
+Commune de Paris
+Troisième République
+lois scolaires de Jules Ferry
+affaire Dreyfus
+loi de 1905
+séparation des Églises et de l'État
+mouvement suffragiste
+Première Guerre mondiale
+1914-1918
+Triple-Entente
+Triple-Alliance
+attentat de Sarajevo
+guerre de mouvement
+guerre de position
+guerre des tranchées
+poilus
+no man's land
+bataille de Verdun
+bataille de la Somme
+guerre totale
+économie de guerre
+propagande
+censure
+munitionnettes
+génocide arménien
+révolution russe
+Vladimir Lénine
+bolcheviks
+armistice du 11 novembre 1918
+traité de Versailles
+Société des Nations
+SDN
+République de Weimar
+crise de 1929
+Grande Dépression
+régime totalitaire
+stalinisme
+Joseph Staline
+URSS
+collectivisation
+koulaks
+goulag
+plan quinquennal
+culte de la personnalité
+Grandes Purges
+fascisme italien
+Benito Mussolini
+nazisme
+Adolf Hitler
+Mein Kampf
+Parti nazi
+NSDAP
+racisme d'État
+espace vital
+Lebensraum
+lois de Nuremberg
+Nuit de Cristal
+Front populaire
+Léon Blum
+accords de Matignon
+congés payés
+guerre d'Espagne
+Guernica
+Seconde Guerre mondiale
+1939-1945
+forces de l'Axe
+Alliés
+Blitzkrieg
+guerre d'anéantissement
+bataille de Stalingrad
+débarquement de Normandie
+6 juin 1944
+Shoah
+solution finale
+ghetto de Varsovie
+Einsatzgruppen
+camp de concentration
+camp d'extermination
+Auschwitz-Birkenau
+génocide des Tziganes
+bombe atomique
+Hiroshima
+Nagasaki
+8 mai 1945
+capitulation allemande
+procès de Nuremberg
+crime contre l'humanité
+armistice du 22 juin 1940
+régime de Vichy
+maréchal Pétain
+Révolution nationale
+collaboration d'État
+rafle du Vél' d'Hiv
+Milice
+STO
+appel du 18 juin 1940
+Charles de Gaulle
+France libre
+Résistance intérieure
+Jean Moulin
+Conseil national de la Résistance
+CNR
+maquis
+Libération
+GPRF
+droit de vote des femmes
+Sécurité sociale
+Conseil de sécurité
+ONU
+guerre froide
+monde bipolaire
+bloc de l'Ouest
+bloc de l'Est
+doctrine Truman
+plan Marshall
+rideau de fer
+OTAN
+pacte de Varsovie
+blocus de Berlin
+mur de Berlin
+crise des missiles de Cuba
+guerre de Corée
+guerre du Vietnam
+Mikhaïl Gorbatchev
+perestroïka
+glasnost
+chute du mur de Berlin
+éclatement de l'URSS
+décolonisation
+conférence de Bandung
+tiers-monde
+non-alignement
+Mahatma Gandhi
+guerre d'Indochine
+Diên Biên Phu
+guerre d'Algérie
+FLN
+accords d'Évian
+construction européenne
+CECA
+traité de Rome
+traité de Maastricht
+Quatrième République
+Ve République
+Trente Glorieuses
+baby-boom
+société de consommation
+Mai 68
+loi Veil
+alternance politique
+François Mitterrand
+cohabitation
+Jacques Chirac
+hyperpuissance américaine
+attentats du 11 septembre 2001
+monde multipolaire
+# geographie
+démographie
+croissance démographique
+transition démographique
+taux de natalité
+taux de mortalité
+accroissement naturel
+taux de fécondité
+indice de fécondité
+espérance de vie
+pyramide des âges
+vieillissement de la population
+foyer de peuplement
+densité de population
+surpopulation
+sous-alimentation
+malnutrition
+sécurité alimentaire
+souveraineté alimentaire
+révolution verte
+agriculture vivrière
+agriculture commerciale
+agriculture intensive
+agriculture extensive
+agriculture durable
+agriculture biologique
+inégalités de développement
+pays développés
+pays en développement
+pays émergents
+BRICS
+PMA
+pays les moins avancés
+IDH
+indice de développement humain
+PIB par habitant
+seuil de pauvreté
+inégalités socio-spatiales
+bidonville
+favela
+accès à l'eau potable
+stress hydrique
+pénurie d'eau
+surexploitation des ressources
+déforestation
+désertification
+conflits d'usage
+énergie géothermique
+énergie marémotrice
+transition énergétique
+mix énergétique
+gestion durable
+risque naturel
+risque industriel
+risque technologique
+catastrophe naturelle
+cyclone
+inondation
+sécheresse
+submersion marine
+littoralisation des risques
+culture du risque
+aménagement préventif
+digue
+zone inondable
+urbanisation
+taux d'urbanisation
+mégapole
+métropole mondiale
+ville mondiale
+mégalopole
+centre-ville
+quartier d'affaires
+CBD
+banlieue
+couronne périurbaine
+périphérie urbaine
+gentrification
+ségrégation socio-spatiale
+étalement urbain
+ville durable
+écoquartier
+mobilité quotidienne
+migration pendulaire
+congestion urbaine
+réseaux de transport
+mobilité transnationale
+migration internationale
+flux migratoire
+migrant économique
+réfugié politique
+réfugié climatique
+demandeur d'asile
+diaspora
+fuite des cerveaux
+remise migratoire
+mur frontalier
+espace Schengen
+frontière extérieure
+tourisme international
+tourisme de masse
+tourisme balnéaire
+tourisme culturel
+tourisme vert
+écotourisme
+station balnéaire
+station de sports d'hiver
+capacité d'accueil
+aménagement touristique
+mondialisation
+firme transnationale
+FTN
+division internationale du travail
+DIT
+délocalisation
+investissement direct à l'étranger
+IDE
+zone franche
+paradis fiscal
+maritimisation
+transport maritime
+conteneurisation
+porte-conteneurs
+façade maritime
+Northern Range
+façade asiatique
+ZIP
+zone industrialo-portuaire
+hub portuaire
+route maritime
+détroit stratégique
+canal de Suez
+canal de Panama
+détroit de Malacca
+détroit d'Ormuz
+ZEE
+zone économique exclusive
+plateforme offshore
+pêche hauturière
+aquaculture
+piraterie maritime
+plateau continental
+États-Unis
+Silicon Valley
+Sun Belt
+Manufacturing Belt
+Rust Belt
+interface mexicaine
+maquiladora
+BosWash
+New York
+Los Angeles
+Chicago
+Washington
+soft power
+hard power
+Afrique subsaharienne
+Afrique australe
+Afrique du Sud
+Nigeria
+Éthiopie
+Kenya
+Maghreb
+Sahara
+Sahel
+croissance urbaine africaine
+Lagos
+Le Caire
+Johannesburg
+extraction minière
+terres rares
+accaparement des terres
+pays enclavé
+territoire français
+territoire métropolitain
+aire urbaine
+pôle urbain
+périurbanisation
+rurbanisation
+exode rural
+métropolisation
+Paris
+Lyon
+Marseille
+Toulouse
+Lille
+Strasbourg
+Nice
+Rennes
+technopôle
+Sophia Antipolis
+Aerospace Valley
+vallée de la Chimie
+pôle de compétitivité
+espace productif
+espace agricole
+espace de services
+secteur primaire
+secteur secondaire
+secteur tertiaire
+tertiarisation
+désindustrialisation
+reconversion industrielle
+bassin minier
+haute technologie
+aérospatiale
+agroalimentaire
+bassin parisien
+Beauce
+vignoble bordelais
+élevage intensif
+élevage extensif
+PAC
+politique agricole commune
+espace de faible densité
+diagonale des faibles densités
+désert médical
+fracture territoriale
+néoruraux
+pluriactivité
+patrimoine naturel
+patrimoine culturel
+parc national
+parc naturel régional
+aménagement du territoire
+collectivité territoriale
+région administrative
+intercommunalité
+DATAR
+LGV
+ligne à grande vitesse
+desserte ferroviaire
+désenclavement
+Grand Paris Express
+zone de revitalisation rurale
+ZRR
+quartier prioritaire
+politique de la ville
+territoires ultramarins
+DROM
+COM
+Guadeloupe
+Martinique
+Guyane
+La Réunion
+Mayotte
+Nouvelle-Calédonie
+Polynésie française
+Saint-Pierre-et-Miquelon
+Wallis-et-Futuna
+discontinuité territoriale
+insularité
+centre spatial guyanais
+Kourou
+Union européenne
+UE
+Bruxelles
+Parlement européen
+Commission européenne
+zone euro
+marché unique
+libre circulation
+élargissement européen
+politique de cohésion
+fonds FEDER
+Eurorégion
+espace transfrontalier
+mégalopole européenne
+dorsale européenne
+banane bleue
+Francophonie
+OIF
+rayonnement culturel
+carte topographique
+croquis géographique
+légende cartographique
+figuré ponctuel
+figuré linéaire
+figuré de surface
+anamorphose
+bassin de vie
+bassin d'emploi
+métropole d'équilibre
+ville moyenne
+bourg rural
+espace périurbain
+ceinture verte
+zone d'activités
+ZAC
+zone commerciale
+zone artisanale
+friche industrielle
+pôle logistique
+plateforme multimodale
+transport combiné
+ferroutage
+voie navigable
+transport fluvial
+port autonome
+Le Havre
+Marseille-Fos
+Dunkerque
+Rotterdam
+Singapour
+Shanghai
+canal de Kiel
+mer Méditerranée
+océan Atlantique
+océan Indien
+océan Pacifique
+océan Arctique
+littoralisation
+artificialisation des sols
+érosion côtière
+recul du trait de côte
+polder
+méga-incendie
+îlot de chaleur urbain
+trame verte et bleue
+transition écologique
+mobilité douce
+piste cyclable
+transport en commun
+tramway
+covoiturage
+agriculture raisonnée
+circuit court
+vente directe
+appellation d'origine contrôlée
+AOC
+indication géographique protégée
+IGP
+tourisme durable
+surtourisme
+station intégrée
+littoral aquitain
+Côte d'Azur
+Massif central
+Pyrénées
+Alpes
+Vosges
+Jura
+bassin aquitain
+vallée du Rhône
+sillon rhodanien
+arc atlantique
+diagonale aride
+littoral breton
+baie du Mont-Saint-Michel
+# emc
+République française
+République une et indivisible
+République laïque
+République démocratique
+République sociale
+devise républicaine
+Liberté Égalité Fraternité
+drapeau tricolore
+Marseillaise
+Rouget de Lisle
+Marianne
+bonnet phrygien
+faisceau de licteur
+sceau de la République
+coq gaulois
+fête nationale
+Panthéon
+laïcité
+principe de laïcité
+liberté de conscience
+liberté de culte
+neutralité de l'État
+neutralité des services publics
+charte de la laïcité
+signe religieux ostensible
+loi de 2004
+prosélytisme
+vivre-ensemble
+tolérance
+pluralisme religieux
+pluralisme politique
+intérêt général
+bien commun
+civisme
+civilité
+citoyenneté française
+citoyenneté européenne
+nationalité
+droit du sol
+droit du sang
+naturalisation
+apatride
+double nationalité
+souveraineté nationale
+État de droit
+hiérarchie des normes
+Constitution de 1958
+bloc de constitutionnalité
+préambule de 1946
+Charte de l'environnement
+dignité humaine
+solidarité nationale
+justice sociale
+redistribution des richesses
+impôt progressif
+cotisation sociale
+protection sociale
+solidarité intergénérationnelle
+bénévolat
+vie associative
+engagement associatif
+service civique
+don du sang
+égalité devant la loi
+égalité des chances
+égalité femmes-hommes
+parité politique
+mixité sociale
+discrimination directe
+discrimination indirecte
+racisme
+xénophobie
+antisémitisme
+islamophobie
+homophobie
+transphobie
+sexisme
+handiphobie
+validisme
+préjugé
+stéréotype
+tolérance zéro
+harcèlement scolaire
+cyberharcèlement
+bouc émissaire
+témoin actif
+programme pHARe
+droit à la différence
+respect d'autrui
+consentement
+violences sexistes
+violences sexuelles
+égalité salariale
+inclusion scolaire
+accessibilité universelle
+Défenseur des droits
+SOS Racisme
+LICRA
+droit à l'oubli
+droit à l'image
+vie privée
+RGPD
+CNIL
+liberté individuelle
+liberté collective
+liberté d'expression
+liberté d'opinion
+liberté de réunion
+liberté d'association
+liberté de manifester
+liberté syndicale
+liberté de circulation
+liberté de pensée
+diffamation
+injure publique
+incitation à la haine
+apologie du terrorisme
+négationnisme
+droits fondamentaux
+droits de l'homme
+DUDH
+Déclaration universelle des droits de l'homme
+Convention internationale des droits de l'enfant
+CIDE
+droits de l'enfant
+protection de l'enfance
+droit à l'éducation
+instruction obligatoire
+règlement intérieur
+charte informatique
+droit pénal
+droit civil
+droit du travail
+infraction
+contravention
+délit
+crime
+présomption d'innocence
+procès équitable
+principe du contradictoire
+indépendance de la justice
+magistrat
+juge d'instruction
+procureur de la République
+avocat de la défense
+partie civile
+jury populaire
+juré
+tribunal de police
+tribunal correctionnel
+cour d'assises
+cour d'appel
+Cour de cassation
+Conseil constitutionnel
+Conseil d'État
+Cour européenne des droits de l'homme
+CEDH
+garde à vue
+détention provisoire
+peine d'emprisonnement
+amende
+travail d'intérêt général
+TIG
+sursis
+réinsertion
+justice des mineurs
+tribunal pour enfants
+majorité pénale
+discernement
+majorité civile
+démocratie représentative
+démocratie directe
+démocratie participative
+référendum
+référendum d'initiative partagée
+scrutin majoritaire
+scrutin proportionnel
+scrutin uninominal
+scrutin de liste
+suffrage universel direct
+suffrage universel indirect
+abstention électorale
+vote blanc
+vote nul
+carte électorale
+bureau de vote
+isoloir
+urne électorale
+dépouillement
+éligibilité
+mandat électif
+parti politique
+opposition parlementaire
+majorité parlementaire
+pouvoir exécutif
+pouvoir législatif
+pouvoir judiciaire
+président de la République
+chef des armées
+Premier ministre
+Conseil des ministres
+palais de l'Élysée
+hôtel de Matignon
+Parlement
+Assemblée nationale
+palais Bourbon
+député
+Sénat
+palais du Luxembourg
+sénateur
+navette parlementaire
+projet de loi
+proposition de loi
+amendement
+promulgation
+Journal officiel
+motion de censure
+question de confiance
+dissolution parlementaire
+article 49.3
+conseil municipal
+maire
+conseil départemental
+conseil régional
+conseil de la vie collégienne
+CVC
+délégué de classe
+éco-délégué
+défense nationale
+dissuasion nucléaire
+armée de terre
+marine nationale
+armée de l'air et de l'espace
+gendarmerie nationale
+police nationale
+sécurité civile
+sapeurs-pompiers
+service national universel
+SNU
+journée défense et citoyenneté
+JDC
+recensement citoyen
+réserve citoyenne
+réserve opérationnelle
+OPEX
+Casques bleus
+cyberdéfense
+attestation scolaire de sécurité routière
+ASSR
+gestes qui sauvent
+PSC1
+esprit critique
+vérification des faits
+fact-checking
+croisement des sources
+source fiable
+biais cognitif
+biais de confirmation
+bulle de filtres
+algorithme de recommandation
+théorie du complot
+complotisme
+désinformation
+manipulation de l'information
+image truquée
+deepfake
+pluralisme des médias
+ARCOM
+déontologie journalistique
+secret des sources
+éducation aux médias et à l'information
+EMI
+charte des droits fondamentaux
+pacte républicain
+devise nationale
+hymne national
+monument aux morts
+mémoire collective
+devoir de mémoire
+Journée nationale de la Résistance
+Journée de la laïcité
+9 décembre
+semaine de la presse
+élection présidentielle
+élection législative
+élection sénatoriale
+élection municipale
+élection départementale
+élection régionale
+élection européenne
+liste électorale
+procuration électorale
+majorité électorale
+citoyen engagé
+démocratie locale
+budget participatif
+conseil citoyen
+pétition citoyenne
+droit de pétition
+droit de grève
+manifestation pacifique
+indépendance des médias
+pluralité des opinions
+débat démocratique
+argumentation citoyenne
+écoute active
+médiation scolaire
+résolution pacifique des conflits
+respect de la vie privée
+identité numérique
+trace numérique
+cybercitoyenneté
+sobriété numérique
+pollution numérique
+éco-citoyenneté
+tri sélectif
+économie circulaire
+gaspillage alimentaire
+solidarité internationale
+ONG
+organisation non gouvernementale
+aide humanitaire
+Croix-Rouge
+Médecins sans frontières
+UNICEF
+UNESCO
+égalité d'accès aux soins
+code de la route
+port du casque
+ceinture de sécurité
+premiers secours
+numéro d'urgence
+SAMU
+15
+17
+18
+112
+droit au logement
+droit au travail
+salaire minimum
+SMIC
+inspection du travail
+discrimination à l'embauche
+plafond de verre
+harcèlement moral
