@@ -173,7 +173,8 @@ extension HandwritingReader {
         let full = try detect(cg, orientation: .up, vocabulary: true)
         // Petite écriture (fiche imprimée remplie à la main, page entière dans la photo) : relue par bandes agrandies,
         // qui passent avant la lecture de la page entière
-        let bands = smallText(full) && left() ? banded(cg) : []
+        // Lecture par bandes désactivée : sur une page quadrillée elle inventait des lignes répétées dans la leçon
+        let bands: [Line] = []
         let original = bands.isEmpty ? full : merge(bands, full)
         let clean = left() ? cleaned(cg, orientation: .up) : []   // sans le quadrillage du cahier
         let contrast = left() ? contrasted(cg, orientation: .up) : []
