@@ -69,20 +69,30 @@ final class DocScanner: NSObject, VNDocumentCameraViewControllerDelegate {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 20) {
                     guard let self, self.generation == scanID, !answered else { return }
                     answered = true
-                    self.reply(result)
+                    self.reply(result, local: ["error": "lecture sur l'iPhone trop longue (plus de 20 s)"])
                 }
                 let started = ProcessInfo.processInfo.systemUptime
                 var slots = [HandwritingReader.Page?](repeating: nil, count: images.count)
+                var errors = [String]()
                 let lock = NSLock()
                 DispatchQueue.concurrentPerform(iterations: images.count) { i in
                     autoreleasepool {
                         let left = max(0.5, 4.5 - (ProcessInfo.processInfo.systemUptime - started))
-                        let reading = try? HandwritingReader.page(images[i], budget: left)
-                        lock.lock(); slots[i] = reading; lock.unlock()
+                        do {
+                            let reading = try HandwritingReader.page(images[i], budget: left)
+                            lock.lock(); slots[i] = reading; lock.unlock()
+                        } catch {
+                            lock.lock(); errors.append("page \(i + 1) : \(error.localizedDescription)"); lock.unlock()
+                        }
                     }
                 }
                 let readings = slots.compactMap { $0 }
-                let local = readings.count == images.count ? HandwritingReader.payload(readings) : nil
+                let wall = Int((ProcessInfo.processInfo.systemUptime - started) * 1000)
+                // Sans lecture complète, la raison part au site (affichée sur l'écran du scan) au lieu de rien
+                var local: [String: Any] = readings.count == images.count
+                    ? HandwritingReader.payload(readings) ?? ["error": "aucun texte lu sur une des pages"]
+                    : ["error": errors.first ?? "lecture impossible"]
+                local["wall"] = wall
                 DispatchQueue.main.async {
                     guard let self, self.generation == scanID, !answered else { return }
                     answered = true
