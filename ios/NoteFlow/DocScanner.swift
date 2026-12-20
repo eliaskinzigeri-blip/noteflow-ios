@@ -2,54 +2,144 @@ import SwiftUI
 import UIKit
 import VisionKit
 import WebKit
+import PhotosUI
 
-/// Scanner de documents d'iOS (VisionKit) pour les boutons « Prendre en photo » du site : détection des bords,
-/// redressement de la page, contraste, plusieurs pages d'affilée. Les pages sont renvoyées au site en JPEG (base64).
-final class DocScanner: NSObject, VNDocumentCameraViewControllerDelegate {
+/// Étape 0 uniquement. Le site reçoit toujours une liste vide.
+final class DocScanner: NSObject, VNDocumentCameraViewControllerDelegate, PHPickerViewControllerDelegate {
     static let shared = DocScanner()
-    private var id = ""
-    private weak var web: WKWebView?
-    /// Dernier scan pas encore récupéré par la page : si elle s'est rechargée pendant le scan (mémoire, mise à jour du site),
-    /// elle le redemande au chargement (« scanPending ») et confirme quand elle l'a (« scanTaken »)
-    private var pending: (id: String, pages: [String])?
-    /// Réponse directe à la page (canal « nfscan », message avec réponse) : pas de gros script à évaluer
-    private var done: (([String]) -> Void)?
+    private var busy = false
 
-    /// Ouvre le scanner ; le site reçoit les pages par `window.noteflowScan(id, [data:image/jpeg;base64,…])` (liste vide si annulé).
     func start(id: String, web: WKWebView?, done: (([String]) -> Void)? = nil) {
-        self.done?([])  // un scan précédent jamais terminé : sa page n'attend plus
-        self.id = id
-        self.web = web
-        self.done = done
-        guard VNDocumentCameraViewController.isSupported, let top = Self.topController() else {
-            reply([])
-            return
+        if let done { done([]) }
+        else if let data = try? JSONEncoder().encode(id), let arg = String(data: data, encoding: .utf8) {
+            web?.evaluateJavaScript("window.noteflowScan?.(\(arg), [])", completionHandler: nil)
         }
-        let controller = VNDocumentCameraViewController()
-        controller.delegate = self
-        top.present(controller, animated: true)
+        guard !busy, let top = Self.topController() else { return }
+        let menu = UIAlertController(title: "Lecture locale", message: "Aucune photo envoyée au site. Pour tester une photo, choisis-la ici.", preferredStyle: .alert)
+        if VNDocumentCameraViewController.isSupported {
+            menu.addAction(UIAlertAction(title: "Scanner", style: .default) { _ in
+                let camera = VNDocumentCameraViewController()
+                camera.delegate = self
+                top.present(camera, animated: true)
+            })
+        }
+        menu.addAction(UIAlertAction(title: "Choisir une photo", style: .default) { _ in
+            var config = PHPickerConfiguration()
+            config.filter = .images
+            config.selectionLimit = 1
+            let picker = PHPickerViewController(configuration: config)
+            picker.delegate = self
+            top.present(picker, animated: true)
+        })
+        menu.addAction(UIAlertAction(title: "Ajouter une correction", style: .default) { _ in self.addPair() })
+        menu.addAction(UIAlertAction(title: "Mes corrections", style: .default) { _ in self.edit() })
+        menu.addAction(UIAlertAction(title: "Fermer", style: .cancel))
+        top.present(menu, animated: true)
     }
 
-    func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFinishWith scan: VNDocumentCameraScan) {
-        // Les images sont traitées une fois le scanner fermé (la caméra a rendu sa mémoire), une page à la fois, en miniature
-        // directe (preparingThumbnail) : avec la caméra encore ouverte et plusieurs pages pleine résolution, iOS fermait l'app
-        let count = min(scan.pageCount, 6)
-        controller.dismiss(animated: true) {
-            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-                var pages: [String] = []
-                for i in 0..<count {
-                    autoreleasepool {
-                        let full = scan.imageOfPage(at: i)
-                        let image = Self.thumbnail(full, maxSide: 1800)
-                        if let data = image.jpegData(compressionQuality: 0.8) {
-                            pages.append("data:image/jpeg;base64," + data.base64EncodedString())
-                        }
-                    }
+    private func addPair() {
+        let box = UIAlertController(title: "Ajouter une correction", message: "Utilise un exemple hors des cinq photos de test.", preferredStyle: .alert)
+        for label in ["Mot lu", "Mot correct"] {
+            box.addTextField { field in
+                field.placeholder = label
+                field.autocorrectionType = .no
+                field.autocapitalizationType = .none
+                field.smartQuotesType = .no
+            }
+        }
+        box.addAction(UIAlertAction(title: "Annuler", style: .cancel))
+        box.addAction(UIAlertAction(title: "Enregistrer", style: .default) { [weak box] _ in
+            guard let fields = box?.textFields else { return }
+            let pair = fields.map { ($0.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
+            guard !pair.contains("") else { self.addPair(); return }
+            var map = HandwritingReader.corrections
+            map[pair[0]] = pair[1]
+            UserDefaults.standard.set(map, forKey: "NoteFlow.localCorrections")
+        })
+        Self.topController()?.present(box, animated: true)
+    }
+
+    private func edit(_ draft: String? = nil) {
+        let data = try? JSONEncoder().encode(HandwritingReader.corrections)
+        let box = UIAlertController(title: "Mes corrections", message: draft == nil ?
+            #"Colle un dictionnaire JSON, par exemple {"maisonn":"maison"}. Pour effacer, écris {}."# :
+            "Format incorrect. Vérifie les guillemets et les virgules.", preferredStyle: .alert)
+        box.addTextField { field in
+            field.smartQuotesType = .no
+            field.autocorrectionType = .no
+            field.autocapitalizationType = .none
+            field.text = draft ?? data.flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+        }
+        box.addAction(UIAlertAction(title: "Enregistrer", style: .default) { [weak box] _ in
+            let value = box?.textFields?.first?.text ?? ""
+            do { try HandwritingReader.save(value) }
+            catch { self.edit(value) }
+        })
+        box.addAction(UIAlertAction(title: "Annuler", style: .cancel))
+        Self.topController()?.present(box, animated: true)
+    }
+
+    func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+        picker.dismiss(animated: true) {
+            guard let provider = results.first?.itemProvider else { return }
+            self.busy = true
+            provider.loadObject(ofClass: UIImage.self) { item, _ in
+                guard let image = item as? UIImage else {
+                    DispatchQueue.main.async { self.show("Photo indisponible. Vérifie qu’elle est sur l’iPhone.") }
+                    return
                 }
-                DispatchQueue.main.async { self?.reply(pages) }
+                self.process(1) { _ in image }
             }
         }
     }
+
+    func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFinishWith scan: VNDocumentCameraScan) {
+        busy = true
+        controller.dismiss(animated: true) {
+            self.process(min(scan.pageCount, 6)) { scan.imageOfPage(at: $0) }
+        }
+    }
+
+    private func process(_ count: Int, imageAt: @escaping (Int) -> UIImage) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let map = HandwritingReader.corrections
+            var pages = [String]()
+            for i in 0..<count {
+                autoreleasepool {
+                    let start = ProcessInfo.processInfo.systemUptime
+                    do {
+                        let image = Self.thumbnail(imageAt(i), maxSide: 1800)
+                        let text = try HandwritingReader.readPage(image, corrections: map)
+                        let seconds = ProcessInfo.processInfo.systemUptime - start
+                        let time = String(format: "%.2f s", seconds)
+                        pages.append("Page \(i+1) · \(time)\n" + (text.isEmpty ? "Aucun texte détecté." : text))
+                    } catch { pages.append("Page \(i+1) · " + error.localizedDescription) }
+                }
+            }
+            let report = pages.joined(separator: "\n\n")
+            DispatchQueue.main.async { self.show(report) }
+        }
+    }
+
+    private func show(_ report: String) {
+        busy = false
+        let box = UIAlertController(title: "Résultat sur l’iPhone", message: report, preferredStyle: .alert)
+        box.addAction(UIAlertAction(title: "Copier sur cet iPhone", style: .default) { _ in
+            UIPasteboard.general.setItems([["public.utf8-plain-text": report]], options: [.localOnly: true])
+        })
+        box.addAction(UIAlertAction(title: "Fermer", style: .cancel))
+        Self.topController()?.present(box, animated: true)
+    }
+
+    func documentCameraViewControllerDidCancel(_ controller: VNDocumentCameraViewController) {
+        controller.dismiss(animated: true)
+    }
+    func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFailWithError error: Error) {
+        controller.dismiss(animated: true) { self.show(error.localizedDescription) }
+    }
+    func pendingScan() -> [String:Any]? { nil }
+    func resendPending(web: WKWebView?) {}
+    func taken(_ id: String) {}
 
     private static func thumbnail(_ image: UIImage, maxSide: CGFloat) -> UIImage {
         let longest = max(image.size.width, image.size.height)
@@ -59,53 +149,6 @@ final class DocScanner: NSObject, VNDocumentCameraViewControllerDelegate {
         return image.preparingThumbnail(of: size) ?? resized(image, maxSide: maxSide)
     }
 
-    func documentCameraViewControllerDidCancel(_ controller: VNDocumentCameraViewController) {
-        controller.dismiss(animated: true)
-        reply([])
-    }
-
-    func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFailWithError error: Error) {
-        controller.dismiss(animated: true)
-        reply([])
-    }
-
-    private func reply(_ pages: [String]) {
-        pending = pages.isEmpty ? nil : (id, pages)
-        if let done {
-            self.done = nil
-            done(pages)
-        } else {
-            send("noteflowScan", id, pages)
-        }
-    }
-
-    /// Scan pas encore récupéré (page rechargée pendant le scan), pour le canal « nfscan »
-    func pendingScan() -> [String: Any]? {
-        guard let p = pending else { return nil }
-        return ["id": p.id, "pages": p.pages]
-    }
-
-    /// La page (rechargée) demande un scan en attente
-    func resendPending(web: WKWebView?) {
-        if let web { self.web = web }
-        guard let p = pending else { return }
-        send("noteflowScanPending", p.id, p.pages)
-    }
-
-    /// La page a bien reçu ce scan : on l'oublie
-    func taken(_ id: String) {
-        if pending?.id == id { pending = nil }
-    }
-
-    private func send(_ fn: String, _ id: String, _ pages: [String]) {
-        guard let idData = try? JSONSerialization.data(withJSONObject: [id]),
-              let pagesData = try? JSONSerialization.data(withJSONObject: pages),
-              let idJSON = String(data: idData, encoding: .utf8), let pagesJSON = String(data: pagesData, encoding: .utf8) else { return }
-        // `idJSON` est un tableau d'un élément : on en tire la chaîne côté page
-        web?.evaluateJavaScript("window.\(fn) && window.\(fn)(\(idJSON)[0], \(pagesJSON));", completionHandler: nil)
-    }
-
-    /// Canal « nfscan » : `await webkit.messageHandlers.nfscan.postMessage({action, id})` renvoie directement les pages
     final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
                                    replyHandler: @escaping (Any?, String?) -> Void) {
