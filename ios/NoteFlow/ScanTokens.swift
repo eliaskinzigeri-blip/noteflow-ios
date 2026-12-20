@@ -11,7 +11,13 @@ extension HandwritingReader {
         let tokens: [[String: Any]]
         let confidence: Double
         let ms: Int
-        var json: [String: Any] { ["tokens": tokens, "confidence": confidence, "ms": ms] }
+        /// Schémas de la page (SchemaDetector) : { "title", "box": [x, y, largeur, hauteur] entre 0 et 1 }
+        var schemas: [[String: Any]] = []
+        var json: [String: Any] {
+            var out: [String: Any] = ["tokens": tokens, "confidence": confidence, "ms": ms]
+            if !schemas.isEmpty { out["schemas"] = schemas }
+            return out
+        }
     }
 
     static func payload(_ pages: [Page]) -> [String: Any]? {
@@ -24,6 +30,9 @@ extension HandwritingReader {
         var json = Page(tokens: tokens, confidence: pages.map(\.confidence).min() ?? 0,
                         ms: pages.reduce(0) { $0 + $1.ms }).json
         if pages.count > 1 { json["byPage"] = pages.map(\.json) }
+        // Schémas de toutes les pages, avec leur numéro de page (comme ceux de Gemini)
+        let schemas = pages.enumerated().flatMap { n, page in page.schemas.map { $0.merging(["page": n + 1]) { a, _ in a } } }
+        if !schemas.isEmpty { json["schemas"] = schemas }
         return json
     }
 
@@ -148,14 +157,37 @@ extension HandwritingReader {
         let contrast = contrasted(cg, orientation: .up)
         let base = merge(original,contrast)
         let small = smaller(cg, orientation: .up)
-        let lines = order(splitTall(choose(merge(base, small), small), using: small))
+        let all = order(splitTall(choose(merge(base, small), small), using: small))
+        // Schémas : les étiquettes du dessin (A, B, L₁…) ne font pas partie du texte de la leçon
+        let found = SchemaDetector.detect(cg)
+        let lines = all.filter { line in
+            let r = topDown(line.box)
+            return !found.contains { $0.contains(CGPoint(x: r.midX, y: r.midY)) }
+        }
         let dense = lines.reduce(0) { $0 + $1.text.count } > 800
         let extra = dense ? detail(cg) : []
         let alternatives = original + small + contrast + extra
         let result = words(ranked(lines, alternatives: alternatives), ink: Ink(cg), corrections: corrections,
                            alternatives: alternatives, infer: true)
-        return Page(tokens: result.tokens, confidence: result.confidence,
-                    ms: Int((ProcessInfo.processInfo.systemUptime-start)*1000))
+        var page = Page(tokens: result.tokens, confidence: result.confidence,
+                        ms: Int((ProcessInfo.processInfo.systemUptime-start)*1000))
+        page.schemas = found.map { schemaJSON($0, lines: lines) }
+        return page
+    }
+
+    /// Cadre Vision (origine en bas à gauche) → origine en haut à gauche, comme les schémas
+    static func topDown(_ r: CGRect) -> CGRect { CGRect(x: r.minX, y: 1 - r.maxY, width: r.width, height: r.height) }
+
+    /// Un schéma pour le site : son titre est la ligne juste au-dessus (« Dans le circuit suivant, … »), sinon « Schéma ».
+    static func schemaJSON(_ s: CGRect, lines: [Line]) -> [String: Any] {
+        let above = lines.filter {
+            let r = topDown($0.box)
+            return r.maxY <= s.minY + 0.01 && s.minY - r.maxY < 0.12 && r.maxX > s.minX - 0.15 && r.minX < s.maxX + 0.15
+        }.max { topDown($0.box).maxY < topDown($1.box).maxY }
+        let title = above.map { typography($0.text).trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
+        let round3 = { (v: CGFloat) -> Double in (Double(v) * 1000).rounded() / 1000 }
+        return ["title": String((title.isEmpty ? "Schéma" : title).prefix(120)),
+                "box": [round3(s.minX), round3(s.minY), round3(s.width), round3(s.height)]]
     }
 
     #if canImport(UIKit)

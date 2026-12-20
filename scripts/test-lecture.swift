@@ -36,6 +36,37 @@ struct LectureTests {
         let payload = R.payload([page,page])!
         precondition((payload["byPage"] as? [[String:Any]])?.count == 2)
         precondition(JSONSerialization.isValidJSONObject(payload))
-        print("OK • couleurs, coordonnées, mots, corrections, confiance et pages")
+        // Schémas : une page dessinée (quadrillage clair, lignes de texte, un soulignement, un circuit avec étiquettes)
+        func page(circuit: Bool) -> CGImage {
+            let w = 1000, h = 1300
+            let c = CGContext(data:nil,width:w,height:h,bitsPerComponent:8,bytesPerRow:w*4,
+                              space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue)!
+            c.setFillColor(red:0.98,green:0.98,blue:0.97,alpha:1); c.fill(CGRect(x:0,y:0,width:w,height:h))
+            c.setStrokeColor(red:0.85,green:0.87,blue:0.95,alpha:1); c.setLineWidth(1)      // quadrillage clair
+            for y in stride(from:0, to:h, by:16) { c.move(to:CGPoint(x:0,y:y)); c.addLine(to:CGPoint(x:w,y:y)) }
+            for x in stride(from:0, to:w, by:64) { c.move(to:CGPoint(x:x,y:0)); c.addLine(to:CGPoint(x:x,y:h)) }
+            c.strokePath()
+            c.setStrokeColor(red:0.10,green:0.15,blue:0.45,alpha:1); c.setLineWidth(3)
+            for row in 0..<6 {                                                                  // « lettres » de texte
+                let y = CGFloat(1200 - row * 50)
+                for k in 0..<60 { let x = CGFloat(120 + k * 13); c.move(to:CGPoint(x:x,y:y)); c.addLine(to:CGPoint(x:x+7,y:y+18)) }
+            }
+            c.move(to:CGPoint(x:120,y:880)); c.addLine(to:CGPoint(x:520,y:880))                 // soulignement seul
+            c.strokePath()
+            if circuit {
+                c.stroke(CGRect(x:350,y:300,width:320,height:220))                               // fils
+                c.strokeEllipse(in:CGRect(x:490,y:285,width:30,height:30))                       // lampe
+                c.move(to:CGPoint(x:320,y:400)); c.addLine(to:CGPoint(x:332,y:430)); c.addLine(to:CGPoint(x:344,y:400))  // « A »
+                c.strokePath()
+            }
+            return c.makeImage()!
+        }
+        let schemas = SchemaDetector.detect(page(circuit: true))
+        precondition(schemas.count == 1, "schémas : \(schemas)")
+        let s = schemas[0]   // origine en haut à gauche : le circuit est entre y = 780 et 1000 sur 1300
+        precondition(s.minX < 0.35 && s.maxX > 0.66 && s.minY < 0.61 && s.maxY > 0.76 && s.minY > 0.5, "cadre : \(s)")
+        precondition(s.minX < 0.33, "l'étiquette « A » doit être dans le cadre : \(s)")
+        precondition(SchemaDetector.detect(page(circuit: false)).isEmpty, "texte et soulignement ne sont pas des schémas")
+        print("OK • couleurs, coordonnées, mots, corrections, confiance, pages et schémas")
     }
 }
