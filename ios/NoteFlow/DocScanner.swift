@@ -46,10 +46,12 @@ final class DocScanner: NSObject, VNDocumentCameraViewControllerDelegate {
                 var images: [UIImage] = []
                 for i in 0..<count {
                     autoreleasepool {
-                        let image = Self.thumbnail(scan.imageOfPage(at: i), maxSide: 1800)
+                        let original = scan.imageOfPage(at: i)
+                        let image = Self.thumbnail(original, maxSide: 1800)
                         if let data = image.jpegData(compressionQuality: 0.8) {
                             pages.append("data:image/jpeg;base64," + data.base64EncodedString())
-                            if readText { images.append(image) }
+                            // Lecture en plus haute définition (petite écriture) ; 1800 px au-delà de 3 pages (mémoire)
+                            if readText { images.append(count <= 3 ? Self.thumbnail(original, maxSide: 2600) : image) }
                         }
                     }
                 }
@@ -177,7 +179,8 @@ final class DocScanner: NSObject, VNDocumentCameraViewControllerDelegate {
                     var local: [String: Any]
                     if let data, let image = UIImage(data: data) {
                         do {
-                            let page = try HandwritingReader.page(DocScanner.resized(image, maxSide: 1800), budget: 4.5)
+                            // Haute définition : la petite écriture d'une fiche entière se lit bien mieux
+                            let page = try HandwritingReader.page(DocScanner.resized(image, maxSide: 3000), budget: 4.5)
                             local = HandwritingReader.payload([page]) ?? ["error": "aucun texte lu sur cette photo"]
                         } catch { local = ["error": error.localizedDescription] }
                     } else { local = ["error": "photo illisible"] }

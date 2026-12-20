@@ -14,7 +14,10 @@ enum ScanDocuments {
         let box: CGRect   // fractions de la page, origine en haut à gauche
     }
 
-    private static let anchor = try! NSRegularExpression(pattern: #"^\s*doc(?:ument)?s?\s*\.?\s*n?°?\s*(\d{1,2})\b"#, options: [.caseInsensitive])
+    // « Doc 1 », « Document 2 », et les lectures fréquentes du chiffre 1 (« Doc l », « Doc I »)
+    private static let anchor = try! NSRegularExpression(pattern: #"^\s*doc(?:ument)?s?\s*\.?\s*n?°?\s*([0-9lI|]{1,2})(?=\s|:|$|[.,)\-–])"#, options: [.caseInsensitive])
+    // Un titre « Doc n : » au milieu d'une ligne : Vision a collé deux colonnes (« Doc 1 : La conquête… Doc 2 : Extrait… »)
+    private static let inner = try! NSRegularExpression(pattern: #"\s(doc(?:ument)?\s*\.?\s*n?°?\s*[0-9lI|]{1,2}\s*:)"#, options: [.caseInsensitive])
     private static let question = try! NSRegularExpression(
         pattern: #"^\s*(?:q\s*\.?\s*\d{1,2}|question\s*\d|\d{1,2}\s*[).]\s+\p{L}|[a-h]\s*\)\s+\p{L}|consigne|exercice\s*\d|activit[ée]\s*\d)"#,
         options: [.caseInsensitive])
@@ -22,14 +25,34 @@ enum ScanDocuments {
     static func number(_ text: String) -> Int? {
         let range = NSRange(text.startIndex..., in: text)
         guard let m = anchor.firstMatch(in: text, range: range), let r = Range(m.range(at: 1), in: text) else { return nil }
-        return Int(text[r])
+        return Int(String(text[r]).replacingOccurrences(of: "l", with: "1").replacingOccurrences(of: "I", with: "1")
+            .replacingOccurrences(of: "|", with: "1"))
+    }
+
+    /// Lignes où Vision a collé plusieurs colonnes : coupées avant chaque titre « Doc n : » (cadre au prorata du texte)
+    static func split(_ lines: [Line]) -> [Line] {
+        lines.flatMap { l -> [Line] in
+            let ns = l.text as NSString
+            let found = isQuestion(l.text) ? [] : inner.matches(in: l.text, range: NSRange(location: 0, length: ns.length))
+            guard !found.isEmpty, ns.length > 0 else { return [l] }
+            let cuts = [0] + found.map { $0.range(at: 1).location }
+            return cuts.enumerated().compactMap { i, c in
+                let end = i + 1 < cuts.count ? cuts[i + 1] : ns.length
+                let t = ns.substring(with: NSRange(location: c, length: end - c)).trimmingCharacters(in: .whitespaces)
+                guard !t.isEmpty else { return nil }
+                let x0 = l.box.minX + l.box.width * CGFloat(c) / CGFloat(ns.length)
+                let x1 = l.box.minX + l.box.width * CGFloat(end) / CGFloat(ns.length)
+                return Line(text: t, box: CGRect(x: x0, y: l.box.minY, width: x1 - x0, height: l.box.height))
+            }
+        }
     }
 
     static func isQuestion(_ text: String) -> Bool {
         question.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
     }
 
-    static func find(_ lines: [Line]) -> [[String: Any]] {
+    static func find(_ raw: [Line]) -> [[String: Any]] {
+        let lines = split(raw)
         let anchors = lines.compactMap { l in number(l.text).map { (n: $0, line: l) } }
         guard !anchors.isEmpty else { return [] }
         let questions = lines.filter { number($0.text) == nil && isQuestion($0.text) }

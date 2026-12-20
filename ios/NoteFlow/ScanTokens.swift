@@ -181,7 +181,7 @@ extension HandwritingReader {
         let small = left() ? smaller(cg, orientation: .up) : []
         let all = order(splitTall(choose(merge(base, small), small), using: small))
         // Schémas : les étiquettes du dessin (A, B, L₁…) ne font pas partie du texte de la leçon
-        let found = SchemaDetector.detect(cg)
+        let found = SchemaDetector.detect(cg).filter { !isTable($0, lines: all) }
         let lines = all.filter { line in
             let r = topDown(line.box)
             return !found.contains { $0.contains(CGPoint(x: r.midX, y: r.midY)) }
@@ -205,6 +205,14 @@ extension HandwritingReader {
             .map { schemaJSON($0, lines: lines, inside: all) }
         page.structure = ScanStructure.analyze(result.tokens)
         return page
+    }
+
+    /// Un tableau à remplir (cadres et cases, comme « Complète le tableau ») n'est pas un schéma : il y a du texte dans
+    /// ses cases (plusieurs lignes, dont des mots entiers), alors qu'un schéma n'a que de courtes étiquettes (A, L₁, lampe).
+    static func isTable(_ box: CGRect, lines: [Line]) -> Bool {
+        let inside = lines.filter { let r = topDown($0.box); return box.contains(CGPoint(x: r.midX, y: r.midY)) }
+        let wordy = inside.filter { $0.text.filter(\.isLetter).count >= 8 }
+        return inside.count >= 5 && wordy.count >= 2
     }
 
     /// Écriture petite pour la page : la moitié des lignes font moins de 2 % de la hauteur de la page

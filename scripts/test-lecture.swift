@@ -102,6 +102,11 @@ struct LectureTests {
         precondition(frame(3).maxX < 0.38 && frame(3).maxY > 0.78 && frame(3).maxY < 0.82, "doc 4 : \(frame(3))")
         precondition((docs[1]["text"] as! String).contains("Tous les êtres humains") && !(docs[1]["text"] as! String).contains("Q 1"), "texte du doc 2")
         precondition(ScanDocuments.find([L("What can you find in a locker?", 0.1, 0.1, 0.5)]).isEmpty, "pas de « Doc » : pas de document")
+        // Deux colonnes collées par Vision, et « Doc l » lu à la place de « Doc 1 »
+        let merged = ScanDocuments.find([L("Doc l : La conquête des libertés Doc 2 : Extrait de la déclaration", 0.1, 0.08, 0.5),
+                                         L("Texte du document", 0.1, 0.12, 0.2), L("Q 1, doc 1 : Quel est le premier texte ?", 0.1, 0.3, 0.6)])
+        precondition(merged.map { $0["n"] as! Int } == [1, 2], "colonnes collées : \(merged)")
+        precondition(ScanDocuments.split([L("Q 1, doc 1 : Quel est le premier texte ?", 0.1, 0.3, 0.6)]).count == 1, "une question n'est pas coupée")
         // Règles de repérage : les cas de test de ScanRules.json avec le vrai moteur d'iOS (ICU)
         let rulesURL = URL(fileURLWithPath: "ios/NoteFlow/ScanRules.json")
         guard let rules = ScanStructure.load(rulesURL),
