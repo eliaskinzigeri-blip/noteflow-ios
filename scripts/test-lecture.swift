@@ -28,6 +28,11 @@ struct LectureTests {
         precondition(page.tokens[0]["u"] as? Bool == true && page.tokens[0]["c"] as? String == "rouge")
         precondition(page.tokens.last?["c"] == nil)
         precondition(R.payload([]) == nil)
+        precondition(ScanVocabulary.frequencies.count > 10000)
+        precondition(ScanVocabulary.near("maisn", "maison", limit:1))
+        precondition(!ScanVocabulary.near("maison", "arbre", limit:2))
+        precondition(ScanVocabulary.suggest("A3", from:[], seen:[], infer:true).0 == "A3")
+        precondition(ScanVocabulary.suggest("maisonn", from:["maison"], seen:[], infer:true).0 == "maison")
         let payload = R.payload([page,page])!
         precondition((payload["byPage"] as? [[String:Any]])?.count == 2)
         precondition(JSONSerialization.isValidJSONObject(payload))

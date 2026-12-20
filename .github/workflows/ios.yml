@@ -32,6 +32,17 @@ jobs:
           if [ -n "$XC" ]; then sudo xcode-select -s "$XC"; fi
           xcodebuild -version
 
+      - name: Tester la lecture et activer l’aperçu isolé
+        if: github.ref == 'refs/heads/codex/vision-lecture-locale-etape-0'
+        run: |
+          cp ios/NoteFlow/LexiqueScan.txt "$RUNNER_TEMP/"
+          xcrun --sdk macosx swiftc -swift-version 5 ios/NoteFlow/{HandwritingReader,ScanTokens,ScanVocabulary}.swift scripts/test-lecture.swift -o "$RUNNER_TEMP/test-lecture"
+          "$RUNNER_TEMP/test-lecture"
+          sed -i '' 's/WKAppBoundDomains: \[noteflow-silk-kappa.vercel.app\]/WKAppBoundDomains: [noteflow-silk-kappa.vercel.app, noteflow-git-codex-vision-lecture-local-07099c-eliass-projects1.vercel.app]/' ios/project.yml
+          sed -i '' '/SWIFT_VERSION:/a\
+              SWIFT_ACTIVE_COMPILATION_CONDITIONS: SCAN_PREVIEW
+          ' ios/project.yml
+
       - name: Compilation
         working-directory: ios
         run: |

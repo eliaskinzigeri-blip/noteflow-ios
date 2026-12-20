@@ -79,19 +79,24 @@ extension HandwritingReader {
         }
     }
 
-    static func words(_ lines: [Line], ink: Ink?, corrections: [String:String]) -> Page {
+    static func words(_ lines: [Line], ink: Ink?, corrections: [String:String], alternatives: [Line] = [], infer: Bool = false) -> Page {
         let fixes = school.merging(corrections) { _, custom in custom }
         let circuit = lines.contains { $0.text.range(of: #"(?i)\b(circuit|lampes?|intensités?|ampèremètres?|mA)\b"#, options: .regularExpression) != nil }
+        let seen = Set(lines.flatMap { ScanVocabulary.options($0.text) })
         var tokens = [[String:Any]](), counts = [String:Int]()
         var previous: Line?, weight = 0, total = 0.0
         for line in lines {
+            let nearby = alternatives.filter {
+                abs($0.box.midY-line.box.midY) < 0.008 && $0.box.intersects(line.box) && $0.text != line.text
+            }.flatMap { ScanVocabulary.options($0.text) }
             let raw = line.text
             let ranges = raw.ranges(of: #/\S+/#)
             guard !ranges.isEmpty else { continue }
             if let prev = previous {
                 let gap = abs(prev.box.midY - line.box.midY)
                 let height = max(0.005, (prev.box.height + line.box.height) / 2)
-                if gap > height * 1.65 || (gap > height * 0.55 && raw.hasPrefix("-")) {
+                let separated = gap > max(0.032, min(height * 1.35, 0.040))
+                if separated || (gap > 0.012 && raw.hasPrefix("-")) {
                     tokens.append(["t":"\n"])
                 }
             }
@@ -117,9 +122,12 @@ extension HandwritingReader {
                 }
                 let rect = (try? line.candidate?.boundingBox(for: start..<end))?.boundingBox ?? line.box
                 let (color, highlighted) = ink?.sample(rect) ?? (nil,false)
-                let fixed = fixes[word] ?? word
+                let (fixed, suggestion) = fixes[word].map { ($0, nil as String?) }
+                    ?? ScanVocabulary.suggest(word, from: nearby, seen: seen, infer: infer)
                 var token: [String: Any] = ["t":fixed]
-                if line.confidence < 0.6 { token["u"] = true }
+                if line.confidence < 0.6 || suggestion != nil || (word != fixed && fixes[word] == nil) { token["u"] = true }
+                if let suggestion { token["s"] = suggestion }
+                if fixed != word { token["raw"] = word }
                 if let color { token["c"] = color; counts[color,default:0] += word.count }
                 if highlighted { token["h"] = true }
                 tokens.append(token)
@@ -137,25 +145,30 @@ extension HandwritingReader {
     static func page(_ cg: CGImage, corrections: [String:String] = [:]) throws -> Page {
         let start = ProcessInfo.processInfo.systemUptime
         let original = try detect(cg, orientation: .up)
-        let base = recover(cg, orientation: .up, original: original)
+        let contrast = contrasted(cg, orientation: .up)
+        let base = merge(original,contrast)
         let small = smaller(cg, orientation: .up)
-        let lines = choose(merge(base, small), small)
-        let result = words(lines, ink: Ink(cg), corrections: corrections)
+        let lines = order(splitTall(choose(merge(base, small), small), using: small))
+        let dense = lines.reduce(0) { $0 + $1.text.count } > 800
+        let extra = dense ? detail(cg) : []
+        let alternatives = original + small + contrast + extra
+        let result = words(ranked(lines, alternatives: alternatives), ink: Ink(cg), corrections: corrections,
+                           alternatives: alternatives, infer: true)
         return Page(tokens: result.tokens, confidence: result.confidence,
                     ms: Int((ProcessInfo.processInfo.systemUptime-start)*1000))
     }
 
     #if canImport(UIKit)
-    static func page(_ image: UIImage) throws -> Page {
+    static func page(_ image: UIImage, overrides: [String:String] = HandwritingReader.corrections) throws -> Page {
         guard let cg = image.cgImage else { throw Failure.image }
-        if image.imageOrientation == .up { return try page(cg, corrections: corrections) }
+        if image.imageOrientation == .up { return try page(cg, corrections: overrides) }
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         let upright = UIGraphicsImageRenderer(size: image.size, format: format).image { _ in
             image.draw(in: CGRect(origin: .zero, size: image.size))
         }
         guard let pixels = upright.cgImage else { throw Failure.image }
-        return try page(pixels, corrections: corrections)
+        return try page(pixels, corrections: overrides)
     }
     #endif
 }

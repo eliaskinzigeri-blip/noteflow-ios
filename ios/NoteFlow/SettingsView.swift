@@ -5,6 +5,9 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
 
+    #if SCAN_PREVIEW
+    @State private var previewScan = false
+    #endif
     @AppStorage("fastLessonScan") private var fastLessonScan = true
     @AppStorage("notify") private var notify = true
     @AppStorage("notifySchool") private var school = true
@@ -37,6 +40,10 @@ struct SettingsView: View {
                 SetupList()
                 Section {
                     Toggle("Lecture rapide sur l’iPhone", isOn: $fastLessonScan)
+                    #if SCAN_PREVIEW
+                    Button("Tester la branche du site") { previewScan = true }
+                        .fullScreenCover(isPresented: $previewScan) { ScanPreview() }
+                    #endif
                 } footer: {
                     Text("L’iPhone lit le texte des leçons. Les photos restent envoyées pour les exercices, les définitions et les schémas. Si la lecture est incertaine, le site relit aussi le texte.")
                 }

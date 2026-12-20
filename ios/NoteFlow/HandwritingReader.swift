@@ -69,12 +69,12 @@ enum HandwritingReader {
 
     private static let context = CIContext(options: [.cacheIntermediates: false])
 
-    static func recover(_ image: CGImage, orientation: CGImagePropertyOrientation, original: [Line]) -> [Line] {
+    static func contrasted(_ image: CGImage, orientation: CGImagePropertyOrientation) -> [Line] {
         let ci = CIImage(cgImage: image).applyingFilter("CIColorControls",
             parameters: ["inputContrast": 1.6, "inputSaturation": 0])
         guard let gray = context.createCGImage(ci, from: ci.extent),
-              let other = try? detect(gray, orientation: orientation) else { return original }
-        return merge(original, other)
+              let other = try? detect(gray, orientation: orientation) else { return [] }
+        return other
     }
 
     static func merge(_ original: [Line], _ other: [Line]) -> [Line] {
@@ -107,6 +107,51 @@ enum HandwritingReader {
         return (try? detect(small, orientation: orientation)) ?? []
     }
 
+    // Une ligne haute peut englober deux lignes. Ne la scinder que si la
+    // seconde lecture sépare deux bandes et recouvre la largeur du bloc.
+    static func splitTall(_ lines: [Line], using other: [Line]) -> [Line] {
+        lines.flatMap { line -> [Line] in
+            let b = line.box
+            let parts = other.filter {
+                let r = $0.box
+                return r.height < b.height * 0.65 && b.contains(CGPoint(x:r.midX, y:r.midY))
+                    && abs(r.midY-b.midY) < b.height * 0.4
+            }
+            guard parts.count == 2, abs(parts[0].box.midY-parts[1].box.midY) > b.height * 0.30,
+                  parts[0].box.union(parts[1].box).width >= b.width * 0.85,
+                  parts[0].text.count + parts[1].text.count >= line.text.count,
+                  !parts.contains(where: { p in lines.contains { abs($0.box.midY-p.box.midY) < 0.006 && $0.box != b } })
+            else { return [line] }
+            return parts
+        }
+    }
+
+    static func order(_ lines: [Line]) -> [Line] {
+        guard lines.count >= 4 else { return lines }
+        // Écarter les débris coupés au bord, isolés de la colonne principale.
+        let body = lines.filter { $0.box.width > 0.15 }
+        let left = body.map(\.box.minX).min() ?? 0
+        let right = body.map(\.box.maxX).max() ?? 1
+        var result = lines.filter {
+            let b = $0.box
+            return !(body.count >= 4 && b.width < 0.10 &&
+                     ((b.minX < 0.002 && left-b.maxX > 0.08) || (b.maxX > 0.998 && b.minX-right > 0.08)))
+        }
+        // Sur une page retournée, Vision peut intervertir deux fragments
+        // consécutifs lorsque l'introduction est divisée en plusieurs boîtes.
+        guard result.count >= 4, let first = result.first, let last = result.last,
+              last.box.midY > first.box.midY + 0.12 else { return result }
+        for i in 1..<(result.count-1) {
+            let a = result[i-1].box, b = result[i].box, c = result[i+1].box
+            if b.midY > c.midY && c.midY > a.midY && b.midY-c.midY > 0.008 &&
+                abs(a.minX-c.maxX) < 0.035 && abs(a.maxX-b.maxX) < 0.045 &&
+                abs(a.midY-c.midY) < max(a.height,c.height) * 0.6 {
+                result.swapAt(i,i+1)
+            }
+        }
+        return result
+    }
+
     static func choose(_ base: [Line], _ alternatives: [Line]) -> [Line] {
         base.map { line in
             let matches = alternatives.filter {
@@ -117,6 +162,28 @@ enum HandwritingReader {
             }
             guard let best = matches.max(by: { $0.confidence < $1.confidence }),
                   best.confidence > line.confidence + 0.05 else { return line }
+            return best
+        }
+    }
+
+    // La lecture supplémentaire est réservée aux pages denses.
+    static func detail(_ image: CGImage) -> [Line] {
+        let ci = CIImage(cgImage: image).applyingFilter("CIColorControls", parameters: ["inputContrast": 1.25])
+        guard let cg = context.createCGImage(ci, from: ci.extent) else { return [] }
+        return (try? detect(cg,orientation:.up)) ?? []
+    }
+
+    static func ranked(_ lines: [Line], alternatives: [Line]) -> [Line] {
+        func rank(_ line: Line) -> Int {
+            ScanVocabulary.options(line.text).reduce(0) { $0 + $1.count } + Int(line.confidence*6)
+        }
+        return lines.map { line in
+            let options = alternatives.filter {
+                abs($0.box.midY-line.box.midY) < 0.007 && abs($0.box.midX-line.box.midX) < 0.035 &&
+                abs($0.box.width-line.box.width) < 0.065 && $0.text.count*10 >= line.text.count*9 &&
+                $0.text.count*10 <= line.text.count*11 && $0.text.filter(\.isNumber) == line.text.filter(\.isNumber)
+            }
+            guard let best = options.max(by: { rank($0) < rank($1) }), rank(best) >= rank(line)+4 else { return line }
             return best
         }
     }
@@ -163,22 +230,8 @@ enum HandwritingReader {
     #if canImport(UIKit)
     // À appeler sur une file de travail, comme celle du scanner.
     static func readPage(_ image: UIImage, corrections: [String:String]) throws -> String {
-        guard let cg = image.cgImage else { throw Failure.image }
-        let direction: CGImagePropertyOrientation
-        switch image.imageOrientation {
-        case .up: direction = .up
-        case .down: direction = .down
-        case .left: direction = .left
-        case .right: direction = .right
-        case .upMirrored: direction = .upMirrored
-        case .downMirrored: direction = .downMirrored
-        case .leftMirrored: direction = .leftMirrored
-        case .rightMirrored: direction = .rightMirrored
-        @unknown default: direction = .up
-        }
-        let original = try detect(cg, orientation: direction)
-        let lines = recover(cg, orientation: direction, original: original)
-        return correct(typography(lines.map(\.text).joined(separator: "\n")), with: school.merging(corrections) { _, custom in custom })
+        try page(image, overrides: corrections).tokens.compactMap { $0["t"] as? String }
+            .joined(separator: " ").replacingOccurrences(of: " \n ", with: "\n")
     }
 
     static func read(images: [UIImage], corrections: [String:String] = HandwritingReader.corrections) async throws -> String {
