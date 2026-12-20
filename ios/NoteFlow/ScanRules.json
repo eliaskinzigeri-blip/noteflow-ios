@@ -28,7 +28,8 @@
   "(?im)^\\s*(?:activit[eé]|tp|td|dm|ds|fiche)\\s*(?:n[°o]?\\s*)?(?<numero>\\d+[a-z]?)(?:\\s*(?:p\\.?|page)\\s*(?<page>\\d+))?(?:\\s*[:\\-.–—]\\s*[^\\r\\n]*)?\\s*$",
   "(?im)^\\s*(?:doc(?:ument)?\\.?)\\s*(?:n[°o]?\\s*)?(?<numero>\\d+[a-z]?|(?-i:[A-F])(?![\\p{L}]))(?:\\s*(?:p\\.?|page)\\s*(?<page>\\d+))?(?:\\s*[:\\-.–—]\\s*[^\\r\\n]*)?\\s*$",
   "(?im)^\\s*(?:question|q\\.?)\\s*(?:n[°o]?\\s*)?(?<numero>\\d+[a-z]?)(?:\\s*[:\\-.–—)]\\s*[^\\r\\n]*)?\\s*$",
-  "(?im)^\\s*(?:corrig[eé]e?|correction)(?:\\s+(?:de\\s+l['’]|des\\s+|du\\s+)?(?:exercice|ex\\.?|activit[eé]|q\\.?)\\s*(?:n[°o]?\\s*)?(?<numero>\\d+[a-z]?))?(?:\\s*(?:p\\.?|page)\\s*(?<page>\\d+))?(?:\\s*[:\\-.–—]\\s*[^\\r\\n]*)?\\s*$"
+  "(?im)^\\s*(?:corrig[eé]e?|correction)(?:\\s+(?:de\\s+l['’]|des\\s+|du\\s+)?(?:exercice|ex\\.?|activit[eé]|q\\.?)\\s*(?:n[°o]?\\s*)?(?<numero>\\d+[a-z]?))?(?:\\s*(?:p\\.?|page)\\s*(?<page>\\d+))?(?:\\s*[:\\-.–—]\\s*[^\\r\\n]*)?\\s*$",
+  "(?im)^\\s*q\\s*\\.?\\s*(?<numero>\\d{1,2})\\s*(?:[,:.)\\-–—]|\\s+(?:doc|document)\\b)"
  ],
  "tests": [
   {
@@ -189,6 +190,26 @@
   {
    "regle": "exercice",
    "texte": "Document sur la Première Guerre mondiale vu en classe.",
+   "terme": null
+  },
+  {
+   "regle": "exercice",
+   "texte": "Q 1, doc 1 : Quel est le premier texte garantissant la liberté pour les citoyens ?",
+   "terme": "Q 1, doc 1"
+  },
+  {
+   "regle": "exercice",
+   "texte": "Q4, Relèves quelles sont les 2 libertés les plus importantes pour les français.",
+   "terme": "Q4"
+  },
+  {
+   "regle": "exercice",
+   "texte": "Q 2 : Complète le tableau suivant",
+   "terme": "Q 2"
+  },
+  {
+   "regle": "exercice",
+   "texte": "Quelques libertés sont garanties par la Constitution.",
    "terme": null
   }
  ]

@@ -79,11 +79,14 @@ enum ScanStructure {
     }
 
     struct Result {
+        /// "exercice" : page d'exercices (fiche, questions) ; elle n'entre pas dans le texte de la leçon
+        var kind: String?
         var title: String?
         var definitions: [[String: Any]] = []
         var exercises: [[String: Any]] = []
         var json: [String: Any] {
             var out = [String: Any]()
+            if let kind { out["kind"] = kind }
             if let title { out["title"] = title }
             if !definitions.isEmpty { out["definitions"] = definitions }
             if !exercises.isEmpty { out["exercises"] = exercises }
@@ -94,6 +97,19 @@ enum ScanStructure {
     static func analyze(_ tokens: [[String: Any]], rules: Rules? = ScanStructure.rules) -> Result {
         guard let rules else { return Result() }
         var result = Result()
+        let paras = paragraphs(tokens)
+        // Page d'exercices (fiche avec « Q 1, doc 1 », « Doc 2 », « Exercice 3 »… au moins deux fois) : toute la page part en
+        // UN exercice (questions, réponses de l'élève et corrections, avec leurs couleurs) ; l'IA regroupe les questions.
+        if paras.filter({ first(rules.exercice, in: $0.text) != nil }).count >= 2 {
+            result.kind = "exercice"
+            var lines = [[String: String]]()
+            for p in paras { for c in p.chunks { lines.append(["t": String(c.text.prefix(600)), "ink": c.ink ?? "bleu"]) } }
+            if lines.count >= 2 {
+                result.title = paras.first.map { String($0.text.prefix(80)) }
+                result.exercises = [["lines": Array(lines.prefix(80))]]
+            }
+            return result
+        }
         var seenTerms = Set<String>()
         var exercise: (numero: String?, page: String?, lines: [[String: String]])?
         func closeExercise() {
@@ -105,7 +121,7 @@ enum ScanStructure {
             }
             exercise = nil
         }
-        for p in paragraphs(tokens) {
+        for p in paras {
             let text = p.text
             if let m = first(rules.exercice, in: text) {
                 closeExercise()

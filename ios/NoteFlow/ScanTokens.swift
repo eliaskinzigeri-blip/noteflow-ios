@@ -36,7 +36,8 @@ extension HandwritingReader {
         let schemas = pages.enumerated().flatMap { n, page in page.schemas.map { $0.merging(["page": n + 1]) { a, _ in a } } }
         if !schemas.isEmpty { json["schemas"] = schemas }
         // Titre de la première page qui en a un ; définitions et exercices de toutes les pages (avec leur numéro de page)
-        if let title = pages.compactMap(\.structure.title).first { json["title"] = title }
+        if pages.count == 1, let kind = pages[0].structure.kind { json["kind"] = kind }   // plusieurs pages : dans byPage
+        if let title = pages.filter({ $0.structure.kind == nil }).compactMap(\.structure.title).first { json["title"] = title }
         let definitions = pages.flatMap(\.structure.definitions)
         if !definitions.isEmpty { json["definitions"] = Array(definitions.prefix(40)) }
         let exercises = pages.enumerated().flatMap { n, page in page.structure.exercises.map { $0.merging(["sheet": n + 1]) { a, _ in a } } }

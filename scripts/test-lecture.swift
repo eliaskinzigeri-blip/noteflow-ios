@@ -105,6 +105,15 @@ struct LectureTests {
         let lines = ex["lines"] as! [[String: String]]
         precondition(lines.contains { $0["ink"] == "rouge" && $0["t"] == "l'intensité du courant" } && lines.contains { $0["ink"] == "bleu" }, "lignes : \(lines)")
         precondition(!terms.contains { $0.lowercased().contains("diffusion") }, "un titre n'est pas une définition")
+        // Fiche d'exercices (« Q 1, doc 1 », « Q 2, doc 2 ») : page d'exercices entière, réponses bleues et correction rouge
+        let sheet = toks("Partie 1 : Garantir et définir les libertés") + nl
+            + toks("Q 1, doc 1 : Quel est le premier texte garantissant la liberté ? C'est la Déclaration des droits de l'homme") + nl
+            + toks("Q 2, doc 2 : Complète le tableau suivant") + nl + toks("Q5, Propose une définition de ces deux libertés.") + toks("liberté d'opinion : penser ce que l'on veut", "rouge")
+        let ws = ScanStructure.analyze(sheet, rules: rules)
+        precondition(ws.kind == "exercice" && ws.exercises.count == 1, "fiche : \(ws)")
+        let wl = ws.exercises[0]["lines"] as! [[String: String]]
+        precondition(wl.contains { $0["ink"] == "rouge" } && wl.first?["t"]?.hasPrefix("Partie 1") == true, "lignes de la fiche : \(wl)")
+        precondition(found.kind == nil, "une leçon n'est pas une page d'exercices")
         // Vocabulaire du collège (customWords)
         let course = ScanVocabulary.load(URL(fileURLWithPath: "ios/NoteFlow/VocabulaireCollege.txt"))
         precondition(course.count > 2000 && course.contains("circuit en dérivation") && !course.contains { $0.hasPrefix("#") }, "vocabulaire : \(course.count)")
