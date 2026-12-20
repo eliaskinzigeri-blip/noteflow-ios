@@ -17,12 +17,12 @@
       "category": "education",
       "versions": [
         {
-          "version": "1.0.83",
-          "buildVersion": "83",
-          "date": "2026-12-20T17:17:05Z",
-          "localizedDescription": "Scan : lecture en haute définition sur l'iPhone, titres « Doc n » retrouvés même collés à une autre colonne ou lus « Doc l », un tableau à compléter n'est plus pris pour un schéma",
-          "downloadURL": "https://github.com/eliaskinzigeri-blip/noteflow-ios/releases/download/v1.0.83/NoteFlow.ipa",
-          "size": 1071170,
+          "version": "1.0.84",
+          "buildVersion": "84",
+          "date": "2026-12-20T17:39:33Z",
+          "localizedDescription": "Scan : lecture par bandes désactivée (lignes inventées et répétées dans la leçon)",
+          "downloadURL": "https://github.com/eliaskinzigeri-blip/noteflow-ios/releases/download/v1.0.84/NoteFlow.ipa",
+          "size": 1066743,
           "minOSVersion": "17.0"
         }
       ],
