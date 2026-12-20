@@ -170,7 +170,11 @@ extension HandwritingReader {
     static func page(_ cg: CGImage, corrections: [String:String] = [:], budget: TimeInterval = 2.5) throws -> Page {
         let start = ProcessInfo.processInfo.systemUptime
         let left = { ProcessInfo.processInfo.systemUptime - start < budget }
-        let original = try detect(cg, orientation: .up, vocabulary: true)
+        let full = try detect(cg, orientation: .up, vocabulary: true)
+        // Petite écriture (fiche imprimée remplie à la main, page entière dans la photo) : relue par bandes agrandies,
+        // qui passent avant la lecture de la page entière
+        let bands = smallText(full) && left() ? banded(cg) : []
+        let original = bands.isEmpty ? full : merge(bands, full)
         let clean = left() ? cleaned(cg, orientation: .up) : []   // sans le quadrillage du cahier
         let contrast = left() ? contrasted(cg, orientation: .up) : []
         let base = merge(merge(original, clean), contrast)
@@ -184,7 +188,7 @@ extension HandwritingReader {
         }
         let dense = lines.reduce(0) { $0 + $1.text.count } > 800
         let extra = dense && left() ? detail(cg) : []
-        let alternatives = original + clean + small + contrast + extra
+        let alternatives = original + full + clean + small + contrast + extra
         let result = words(ranked(lines, alternatives: alternatives), ink: Ink(cg), corrections: corrections,
                            alternatives: alternatives, infer: true)
         var page = Page(tokens: result.tokens, confidence: result.confidence,
@@ -201,6 +205,46 @@ extension HandwritingReader {
             .map { schemaJSON($0, lines: lines, inside: all) }
         page.structure = ScanStructure.analyze(result.tokens)
         return page
+    }
+
+    /// Écriture petite pour la page : la moitié des lignes font moins de 2 % de la hauteur de la page
+    static func smallText(_ lines: [Line]) -> Bool {
+        let heights = lines.filter { $0.text.count >= 6 }.map(\.box.height).sorted()
+        return heights.count >= 12 && heights[heights.count / 2] < 0.02
+    }
+
+    /// La page relue en bandes horizontales (toute la largeur, qui se chevauchent), chacune agrandie : Vision voit alors
+    /// l'écriture en plus gros. Une ligne est gardée dans la bande où tombe son centre (sans doublon aux bords).
+    static func banded(_ cg: CGImage, count: Int = 4) -> [Line] {
+        let W = cg.width, H = cg.height
+        guard W > 0, H > 0 else { return [] }
+        let step = H / count, overlap = H / 25
+        let zoom = min(2.0, 4000.0 / Double(W))
+        var out = [Line]()
+        for b in 0..<count {
+            let coreTop = b * step, coreBottom = b == count - 1 ? H : (b + 1) * step
+            let y0 = max(0, coreTop - overlap), y1 = min(H, coreBottom + overlap)
+            guard let crop = cg.cropping(to: CGRect(x: 0, y: y0, width: W, height: y1 - y0)),
+                  let big = scaled(crop, zoom) else { continue }
+            let bh = CGFloat(y1 - y0) / CGFloat(H), bottom = CGFloat(H - y1) / CGFloat(H)
+            for l in (try? detect(big, orientation: .up)) ?? [] {
+                // Cadre de la bande → cadre de la page (Vision : origine en bas à gauche)
+                let r = CGRect(x: l.box.minX, y: bottom + l.box.minY * bh, width: l.box.width, height: l.box.height * bh)
+                let center = (1 - r.midY) * CGFloat(H)
+                guard center >= CGFloat(coreTop), center < CGFloat(coreBottom) else { continue }
+                out.append(Line(text: l.text, box: r, candidate: l.candidate))
+            }
+        }
+        return out
+    }
+
+    static func scaled(_ cg: CGImage, _ zoom: Double) -> CGImage? {
+        let w = Int(Double(cg.width) * zoom), h = Int(Double(cg.height) * zoom)
+        guard w > 0, h > 0, let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.interpolationQuality = .high
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+        return ctx.makeImage()
     }
 
     /// Cadre Vision (origine en bas à gauche) → origine en haut à gauche, comme les schémas

@@ -1,5 +1,6 @@
 import Foundation
 import CoreGraphics
+import CoreText
 
 @main
 struct LectureTests {
@@ -151,6 +152,38 @@ struct LectureTests {
         // Vocabulaire du collège (customWords)
         let course = ScanVocabulary.load(URL(fileURLWithPath: "ios/NoteFlow/VocabulaireCollege.txt"))
         precondition(course.count > 2000 && course.contains("circuit en dérivation") && !course.contains { $0.hasPrefix("#") }, "vocabulaire : \(course.count)")
+        // Petite écriture sur une fiche entière (comme une fiche d'EMC photographiée en entier) : lecture par bandes agrandies
+        let phrases = ["Les libertés individuelles sont celles que l'on exerce seul",
+                       "La liberté de la presse permet de publier des journaux",
+                       "La Déclaration des droits de l'homme date de 1789",
+                       "La liberté d'opinion consiste à penser ce que l'on veut",
+                       "Le droit de grève a été reconnu en 1864 en France",
+                       "La liberté syndicale permet de défendre ses intérêts"]
+        let sheetW = 1240, sheetH = 1754
+        let sc = CGContext(data:nil,width:sheetW,height:sheetH,bitsPerComponent:8,bytesPerRow:sheetW*4,
+                           space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue)!
+        sc.setFillColor(red:1,green:1,blue:1,alpha:1); sc.fill(CGRect(x:0,y:0,width:sheetW,height:sheetH))
+        let font = CTFontCreateWithName("Noteworthy-Light" as CFString, 15, nil)
+        var truth = [String]()
+        for row in 0..<48 {
+            let text = phrases[row % phrases.count]
+            truth.append(text)
+            let attr = NSAttributedString(string: text, attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font,
+                NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(red:0.1,green:0.15,blue:0.5,alpha:1)])
+            sc.textPosition = CGPoint(x: 80 + (row % 2) * 420, y: sheetH - 60 - (row / 2) * 34 * 2 - (row % 2) * 34)
+            CTLineDraw(CTLineCreateWithAttributedString(attr), sc)
+        }
+        let sheetImage = sc.makeImage()!
+        let words = Set(truth.joined(separator: " ").lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init))
+        func recall(_ lines: [R.Line]) -> Double {
+            let got = lines.map(\.text).joined(separator: " ").lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)
+            return Double(Set(got).intersection(words).count) / Double(words.count)
+        }
+        let fullRead = try R.detect(sheetImage, orientation: .up)
+        let bandRead = R.banded(sheetImage)
+        print("Fiche en petite écriture : page entière \(Int(recall(fullRead) * 100)) %, bandes \(Int(recall(bandRead) * 100)) %, petite écriture repérée : \(R.smallText(fullRead)), \(fullRead.count) / \(bandRead.count) lignes")
+        precondition(!bandRead.isEmpty, "lecture par bandes vide")
+        precondition(recall(bandRead) >= recall(fullRead) - 0.05, "les bandes lisent moins bien que la page entière")
         print("OK • couleurs, coordonnées, mots, corrections, confiance, pages, schémas, règles (\(cases.count) cas), structure et vocabulaire")
     }
 }
