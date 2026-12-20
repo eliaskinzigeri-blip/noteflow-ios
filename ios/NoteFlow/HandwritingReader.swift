@@ -63,6 +63,8 @@ enum HandwritingReader {
     struct Line {
         let text: String
         let box: CGRect
+        let candidate: VNRecognizedText?
+        var confidence: Double { Double(candidate?.confidence ?? 0) }
     }
 
     private static let context = CIContext(options: [.cacheIntermediates: false])
@@ -72,6 +74,10 @@ enum HandwritingReader {
             parameters: ["inputContrast": 1.6, "inputSaturation": 0])
         guard let gray = context.createCGImage(ci, from: ci.extent),
               let other = try? detect(gray, orientation: orientation) else { return original }
+        return merge(original, other)
+    }
+
+    static func merge(_ original: [Line], _ other: [Line]) -> [Line] {
         if original.isEmpty { return other }
         // Conserver l’ordre de Vision, même sur une page retournée.
         var result = original
@@ -92,6 +98,27 @@ enum HandwritingReader {
             result.insert(line, at: (previous ?? -1) + 1)
         }
         return result
+    }
+
+    static func smaller(_ image: CGImage, orientation: CGImagePropertyOrientation) -> [Line] {
+        let ci = CIImage(cgImage: image).applyingFilter("CILanczosScaleTransform",
+            parameters: ["inputScale": 0.9, "inputAspectRatio": 1])
+        guard let small = context.createCGImage(ci, from: ci.extent) else { return [] }
+        return (try? detect(small, orientation: orientation)) ?? []
+    }
+
+    static func choose(_ base: [Line], _ alternatives: [Line]) -> [Line] {
+        base.map { line in
+            let matches = alternatives.filter {
+                let overlap = $0.box.intersection(line.box)
+                return !overlap.isNull && overlap.width > max(line.box.width, $0.box.width) * 0.80 &&
+                    abs(line.box.midY - $0.box.midY) < min(0.007, min(line.box.height, $0.box.height) * 0.32) &&
+                    $0.text.count >= line.text.count * 8 / 10 && $0.text.count <= line.text.count * 12 / 10
+            }
+            guard let best = matches.max(by: { $0.confidence < $1.confidence }),
+                  best.confidence > line.confidence + 0.05 else { return line }
+            return best
+        }
     }
 
     static func typography(_ text: String) -> String {
@@ -129,7 +156,7 @@ enum HandwritingReader {
         request.recognitionLanguages = ["fr-FR"]
         try VNImageRequestHandler(cgImage: image, orientation: orientation, options: [:]).perform([request])
         return (request.results ?? []).compactMap { observation in
-            observation.topCandidates(1).first.map { Line(text: $0.string, box: observation.boundingBox) }
+            observation.topCandidates(1).first.map { Line(text: $0.string, box: observation.boundingBox, candidate: $0) }
         }
     }
 

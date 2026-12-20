@@ -14,7 +14,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: ios-build
+  group: ${{ github.ref == 'refs/heads/main' && 'ios-build' || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -54,7 +54,16 @@ jobs:
           codesign -d --entitlements - "$APP/PlugIns/NoteFlowLive.appex"
           cd out && zip -qry NoteFlow.ipa Payload && ls -l NoteFlow.ipa
 
+      - name: IPA de test
+        if: github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: NoteFlow-test
+          path: ios/out/NoteFlow.ipa
+          if-no-files-found: error
+
       - name: Publication (version « latest » et version numérotée)
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ github.run_number }}
@@ -73,6 +82,7 @@ jobs:
             --title "NoteFlow 1.0.$RUN" --notes "Version ${GITHUB_SHA::7}." --latest=false
 
       - name: Source SideStore
+        if: github.ref == 'refs/heads/main'
         env:
           RUN: ${{ github.run_number }}
           MSG: ${{ github.event.head_commit.message }}
@@ -82,7 +92,7 @@ jobs:
           cat /tmp/res/source.json
 
       - name: Journal sur la branche ios-build
-        if: always()
+        if: always() && github.ref == 'refs/heads/main'
         env:
           TOKEN: ${{ github.token }}
           STATUS: ${{ job.status }}

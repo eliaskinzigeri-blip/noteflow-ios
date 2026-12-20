@@ -168,7 +168,7 @@ struct WebView: UIViewRepresentable {
             // {type:'settings'} : bouton « Régler » de Ma routine ; sinon le planning
             if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any], obj["type"] as? String == "scan" {
                 // Bouton « Prendre en photo » du site : scanner de documents d'iOS (DocScanner.swift)
-                DocScanner.shared.start(id: (obj["id"] as? String) ?? "", web: message.webView)
+                DocScanner.shared.start(id: (obj["id"] as? String) ?? "", web: message.webView, local: obj["local"] as? Bool == true)
                 return
             }
             if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let type = obj["type"] as? String,

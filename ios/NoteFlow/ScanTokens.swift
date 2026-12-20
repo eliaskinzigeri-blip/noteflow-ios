@@ -1,0 +1,161 @@
+import Foundation
+import CoreGraphics
+import CoreImage
+import Vision
+#if canImport(UIKit)
+import UIKit
+#endif
+
+extension HandwritingReader {
+    struct Page {
+        let tokens: [[String: Any]]
+        let confidence: Double
+        let ms: Int
+        var json: [String: Any] { ["tokens": tokens, "confidence": confidence, "ms": ms] }
+    }
+
+    static func payload(_ pages: [Page]) -> [String: Any]? {
+        guard !pages.isEmpty, pages.allSatisfy({ !$0.tokens.isEmpty }) else { return nil }
+        var tokens = [[String: Any]]()
+        for page in pages {
+            if !tokens.isEmpty { tokens.append(["t": "\n"]) }
+            tokens += page.tokens
+        }
+        var json = Page(tokens: tokens, confidence: pages.map(\.confidence).min() ?? 0,
+                        ms: pages.reduce(0) { $0 + $1.ms }).json
+        if pages.count > 1 { json["byPage"] = pages.map(\.json) }
+        return json
+    }
+
+    struct Ink {
+        let width: Int
+        let height: Int
+        let pixels: [UInt8]
+
+        init?(_ image: CGImage) {
+            let w = image.width, h = image.height
+            guard w > 0, h > 0, w <= 4096, h <= 4096,
+                  let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8,
+                    bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue),
+                  let data = ctx.data else { return nil }
+            ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+            width = w
+            height = h
+            pixels = Array(UnsafeBufferPointer(start: data.assumingMemoryBound(to: UInt8.self), count: w*h*4))
+        }
+
+        static func name(_ r: Int, _ g: Int, _ b: Int) -> String? {
+            let lo = min(r,g,b), hi = max(r,g,b)
+            if hi-lo < 14 { return hi < 105 ? "noir" : nil }
+            guard lo < 155, (hi-lo)*6 > hi else { return nil }
+            if r == hi {
+                if g-b > 25 && g*5 > 2*r { return "orange" }
+                if b-g > 24 && b*2 > r { return "rose" }
+                return "rouge"
+            }
+            if g == hi || (g-r > 23 && b-g < 12) { return "vert" }
+            return r-g > 15 ? "violet" : "bleu"
+        }
+
+        // Les coordonnées de Vision partent du bas, les pixels de la première ligne du haut.
+        func sample(_ box: CGRect) -> (String?, Bool) {
+            let rect = box.intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+            guard !rect.isNull, !rect.isEmpty else { return (nil,false) }
+            let x0 = Int(rect.minX * CGFloat(width)), x1 = Int(rect.maxX * CGFloat(width))
+            let y0 = Int((1-rect.maxY) * CGFloat(height)), y1 = Int((1-rect.minY) * CGFloat(height))
+            var scores = [String:Int](), highlights = 0
+            for y in y0..<y1 {
+                for x in x0..<x1 {
+                    let i = (y*width+x)*4
+                    let r = Int(pixels[i]), g = Int(pixels[i+1]), b = Int(pixels[i+2])
+                    if r > 190 && g > 185 && min(r,g)-b > 70 { highlights += 1; continue }
+                    if let ink = Self.name(r,g,b) {
+                        scores[ink,default:0] += ink == "noir" ? 1 : 3
+                    }
+                }
+            }
+            return (scores.max(by: { $0.value < $1.value })?.key, highlights*5 > (x1-x0)*(y1-y0))
+        }
+    }
+
+    static func words(_ lines: [Line], ink: Ink?, corrections: [String:String]) -> Page {
+        let fixes = school.merging(corrections) { _, custom in custom }
+        let circuit = lines.contains { $0.text.range(of: #"(?i)\b(circuit|lampes?|intensités?|ampèremètres?|mA)\b"#, options: .regularExpression) != nil }
+        var tokens = [[String:Any]](), counts = [String:Int]()
+        var previous: Line?, weight = 0, total = 0.0
+        for line in lines {
+            let raw = line.text
+            let ranges = raw.ranges(of: #/\S+/#)
+            guard !ranges.isEmpty else { continue }
+            if let prev = previous {
+                let gap = abs(prev.box.midY - line.box.midY)
+                let height = max(0.005, (prev.box.height + line.box.height) / 2)
+                if gap > height * 1.65 || (gap > height * 0.55 && raw.hasPrefix("-")) {
+                    tokens.append(["t":"\n"])
+                }
+            }
+            previous = line
+            var i = 0
+            while i < ranges.count {
+                let start = ranges[i].lowerBound
+                var end = ranges[i].upperBound
+                let prefix = circuit ? "circuit " : ""
+                func convert(_ s: String) -> String {
+                    guard s.contains(where: { "ILAVXCDM".contains($0) }) else { return s }
+                    return String(typography(prefix + s).dropFirst(prefix.count))
+                }
+                var word = convert(String(raw[start..<end]))
+                if i+1 < ranges.count && word.count <= 12 {
+                    let next = ranges[i+1].upperBound
+                    let pair = convert(String(raw[start..<next]))
+                    if !pair.contains(where: { $0.isWhitespace }) {
+                        word = pair
+                        i += 1
+                        end = next
+                    }
+                }
+                let rect = (try? line.candidate?.boundingBox(for: start..<end))?.boundingBox ?? line.box
+                let (color, highlighted) = ink?.sample(rect) ?? (nil,false)
+                let fixed = fixes[word] ?? word
+                var token: [String: Any] = ["t":fixed]
+                if line.confidence < 0.6 { token["u"] = true }
+                if let color { token["c"] = color; counts[color,default:0] += word.count }
+                if highlighted { token["h"] = true }
+                tokens.append(token)
+                weight += word.count
+                total += Double(word.count) * line.confidence
+                i += 1
+            }
+        }
+        if let main = counts.max(by: { $0.value < $1.value })?.key {
+            for j in tokens.indices where tokens[j]["c"] as? String == main { tokens[j]["c"] = nil }
+        }
+        return Page(tokens: tokens, confidence: total / Double(max(1,weight)), ms: 0)
+    }
+
+    static func page(_ cg: CGImage, corrections: [String:String] = [:]) throws -> Page {
+        let start = ProcessInfo.processInfo.systemUptime
+        let original = try detect(cg, orientation: .up)
+        let base = recover(cg, orientation: .up, original: original)
+        let small = smaller(cg, orientation: .up)
+        let lines = choose(merge(base, small), small)
+        let result = words(lines, ink: Ink(cg), corrections: corrections)
+        return Page(tokens: result.tokens, confidence: result.confidence,
+                    ms: Int((ProcessInfo.processInfo.systemUptime-start)*1000))
+    }
+
+    #if canImport(UIKit)
+    static func page(_ image: UIImage) throws -> Page {
+        guard let cg = image.cgImage else { throw Failure.image }
+        if image.imageOrientation == .up { return try page(cg, corrections: corrections) }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let upright = UIGraphicsImageRenderer(size: image.size, format: format).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: image.size))
+        }
+        guard let pixels = upright.cgImage else { throw Failure.image }
+        return try page(pixels, corrections: corrections)
+    }
+    #endif
+}

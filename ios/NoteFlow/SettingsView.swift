@@ -5,6 +5,7 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
 
+    @AppStorage("fastLessonScan") private var fastLessonScan = true
     @AppStorage("notify") private var notify = true
     @AppStorage("notifySchool") private var school = true
     @State private var copied = false
@@ -34,6 +35,11 @@ struct SettingsView: View {
             Form {
                 // Extensions à activer : en tête, chaque fois qu'on ouvre les réglages
                 SetupList()
+                Section {
+                    Toggle("Lecture rapide sur l’iPhone", isOn: $fastLessonScan)
+                } footer: {
+                    Text("L’iPhone lit le texte des leçons. Les photos restent envoyées pour les exercices, les définitions et les schémas. Si la lecture est incertaine, le site relit aussi le texte.")
+                }
                 wakeSection
                 if wakeOn && wakeMode != "phone" { hueSection }
                 Section {
