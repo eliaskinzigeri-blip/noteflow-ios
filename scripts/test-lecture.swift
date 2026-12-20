@@ -75,7 +75,7 @@ struct LectureTests {
         precondition(labels.count == 1 && labels[0]["text"] as? String == "L1", "étiquettes : \(labels)")
         // Documents d'une fiche d'exercices (mise en page de la fiche d'EMC : trois docs en haut, Doc 4 en bas à gauche, Q4 à côté)
         let L = { (t: String, x: CGFloat, y: CGFloat, w: CGFloat) in ScanDocuments.Line(text: t, box: CGRect(x: x, y: y, width: w, height: 0.012)) }
-        let sheet = [
+        let fiche = [
             L("Partie 1 : Garantir et définir les libertés", 0.35, 0.04, 0.3),
             L("Doc 1 : La conquête des libertés", 0.12, 0.08, 0.2), L("1789 Déclaration des droits de l'Homme", 0.14, 0.11, 0.2),
             L("2013 Loi sur le mariage pour tous", 0.14, 0.26, 0.2),
@@ -92,7 +92,7 @@ struct LectureTests {
             L("Q5, Propose une définition de ces deux libertés", 0.38, 0.62, 0.5),
             L("La liberté religieuse", 0.1, 0.73, 0.15), L("Source : Sondage Ipsos, 2019.", 0.1, 0.77, 0.2),
         ]
-        let docs = ScanDocuments.find(sheet)
+        let docs = ScanDocuments.find(fiche)
         precondition(docs.map { $0["n"] as! Int } == [1, 2, 3, 4], "documents : \(docs)")
         let frame = { (i: Int) -> CGRect in let b = docs[i]["box"] as! [Double]; return CGRect(x: b[0], y: b[1], width: b[2], height: b[3]) }
         precondition(frame(0).maxX < 0.4 && frame(0).maxY < 0.34 && frame(0).maxY > 0.27, "doc 1 : \(frame(0))")
