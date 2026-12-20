@@ -169,6 +169,21 @@ final class DocScanner: NSObject, VNDocumentCameraViewControllerDelegate {
             switch body["action"] as? String {
             case "pending": replyHandler(DocScanner.shared.pendingScan(), nil)
             case "taken": DocScanner.shared.taken(id); replyHandler(true, nil)
+            case "read":
+                // Photo importée (pas passée par le scanner) : lue sur l'iPhone comme une page scannée, réponse = sa lecture
+                let data = (body["data"] as? String).flatMap { Data(base64Encoded: $0, options: .ignoreUnknownCharacters) }
+                DispatchQueue.global(qos: .userInitiated).async {
+                    let started = ProcessInfo.processInfo.systemUptime
+                    var local: [String: Any]
+                    if let data, let image = UIImage(data: data) {
+                        do {
+                            let page = try HandwritingReader.page(DocScanner.resized(image, maxSide: 1800), budget: 4.5)
+                            local = HandwritingReader.payload([page]) ?? ["error": "aucun texte lu sur cette photo"]
+                        } catch { local = ["error": error.localizedDescription] }
+                    } else { local = ["error": "photo illisible"] }
+                    local["wall"] = Int((ProcessInfo.processInfo.systemUptime - started) * 1000)
+                    DispatchQueue.main.async { replyHandler(local, nil) }
+                }
             default:
                 // La réponse ne doit partir qu'une fois (sinon WebKit ferme l'app)
                 var replied = false
@@ -183,7 +198,7 @@ final class DocScanner: NSObject, VNDocumentCameraViewControllerDelegate {
         }
     }
 
-    private static func resized(_ image: UIImage, maxSide: CGFloat) -> UIImage {
+    static func resized(_ image: UIImage, maxSide: CGFloat) -> UIImage {
         let longest = max(image.size.width, image.size.height)
         guard longest > maxSide else { return image }
         let scale = maxSide / longest
