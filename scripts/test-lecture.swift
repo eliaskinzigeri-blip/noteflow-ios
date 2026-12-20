@@ -67,6 +67,12 @@ struct LectureTests {
         precondition(s.minX < 0.35 && s.maxX > 0.66 && s.minY < 0.61 && s.maxY > 0.76 && s.minY > 0.5, "cadre : \(s)")
         precondition(s.minX < 0.33, "l'étiquette « A » doit être dans le cadre : \(s)")
         precondition(SchemaDetector.detect(drawnPage(circuit: false)).isEmpty, "texte et soulignement ne sont pas des schémas")
+        // Étiquettes du schéma : les lignes lues dans son cadre (cadres Vision, origine en bas à gauche), pas celles du dehors
+        let label = HandwritingReader.Line(text: "L1", box: CGRect(x: 0.4, y: 0.3, width: 0.05, height: 0.03), candidate: nil)
+        let outside = HandwritingReader.Line(text: "Dans le circuit suivant", box: CGRect(x: 0.1, y: 0.8, width: 0.6, height: 0.03), candidate: nil)
+        let sj = HandwritingReader.schemaJSON(CGRect(x: 0.3, y: 0.55, width: 0.4, height: 0.25), lines: [outside], inside: [label, outside])
+        let labels = sj["labels"] as! [[String: Any]]
+        precondition(labels.count == 1 && labels[0]["text"] as? String == "L1", "étiquettes : \(labels)")
         // Règles de repérage : les cas de test de ScanRules.json avec le vrai moteur d'iOS (ICU)
         let rulesURL = URL(fileURLWithPath: "ios/NoteFlow/ScanRules.json")
         guard let rules = ScanStructure.load(rulesURL),

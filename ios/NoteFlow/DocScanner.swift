@@ -61,23 +61,27 @@ final class DocScanner: NSObject, VNDocumentCameraViewControllerDelegate {
                     }
                     return
                 }
-                // Lecture sur l'iPhone, jamais plus de 5 s : au-delà, les photos partent sans elle et le site les fait lire
-                // par Gemini comme avant (le scan n'est jamais plus lent qu'avant). `answered` n'est touché que sur le fil principal.
+                // Lecture sur l'iPhone, toutes les pages en même temps, en 5 s environ : la première lecture de chaque page est
+                // toujours faite, les relectures seulement s'il reste du temps. Pas de Gemini : le site garde cette lecture.
+                // Filet de sécurité seulement si la lecture plante ou bloque (20 s) : les photos partent alors sans elle.
+                // `answered` n'est touché que sur le fil principal.
                 var answered = false
-                DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 20) {
                     guard let self, self.generation == scanID, !answered else { return }
                     answered = true
                     self.reply(result)
                 }
                 let started = ProcessInfo.processInfo.systemUptime
-                var readings = [HandwritingReader.Page]()
-                for image in images {
-                    let left = 4.5 - (ProcessInfo.processInfo.systemUptime - started)
-                    guard left > 0.3 else { break }
+                var slots = [HandwritingReader.Page?](repeating: nil, count: images.count)
+                let lock = NSLock()
+                DispatchQueue.concurrentPerform(iterations: images.count) { i in
                     autoreleasepool {
-                        if let reading = try? HandwritingReader.page(image, budget: min(2.5, left)) { readings.append(reading) }
+                        let left = max(0.5, 4.5 - (ProcessInfo.processInfo.systemUptime - started))
+                        let reading = try? HandwritingReader.page(images[i], budget: left)
+                        lock.lock(); slots[i] = reading; lock.unlock()
                     }
                 }
+                let readings = slots.compactMap { $0 }
                 let local = readings.count == images.count ? HandwritingReader.payload(readings) : nil
                 DispatchQueue.main.async {
                     guard let self, self.generation == scanID, !answered else { return }

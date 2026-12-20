@@ -184,7 +184,7 @@ extension HandwritingReader {
                            alternatives: alternatives, infer: true)
         var page = Page(tokens: result.tokens, confidence: result.confidence,
                         ms: Int((ProcessInfo.processInfo.systemUptime-start)*1000))
-        page.schemas = found.map { schemaJSON($0, lines: lines) }
+        page.schemas = found.map { schemaJSON($0, lines: lines, inside: all) }
         page.structure = ScanStructure.analyze(result.tokens)
         return page
     }
@@ -192,16 +192,25 @@ extension HandwritingReader {
     /// Cadre Vision (origine en bas à gauche) → origine en haut à gauche, comme les schémas
     static func topDown(_ r: CGRect) -> CGRect { CGRect(x: r.minX, y: 1 - r.maxY, width: r.width, height: r.height) }
 
-    /// Un schéma pour le site : son titre est la ligne juste au-dessus (« Dans le circuit suivant, … »), sinon « Schéma ».
-    static func schemaJSON(_ s: CGRect, lines: [Line]) -> [String: Any] {
+    /// Un schéma pour le site : son titre est la ligne juste au-dessus (« Dans le circuit suivant, … »), sinon « Schéma » ;
+    /// ses étiquettes (A, B, L₁, « lampe »…) sont les lignes lues à l'intérieur, avec leur cadre sur la page (origine en haut
+    /// à gauche) : le site les place sur le schéma découpé, sans demander à une IA de les retrouver.
+    static func schemaJSON(_ s: CGRect, lines: [Line], inside all: [Line] = []) -> [String: Any] {
         let above = lines.filter {
             let r = topDown($0.box)
             return r.maxY <= s.minY + 0.01 && s.minY - r.maxY < 0.12 && r.maxX > s.minX - 0.15 && r.minX < s.maxX + 0.15
         }.max { topDown($0.box).maxY < topDown($1.box).maxY }
         let title = above.map { typography($0.text).trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
         let round3 = { (v: CGFloat) -> Double in (Double(v) * 1000).rounded() / 1000 }
+        let labels: [[String: Any]] = all.compactMap { line in
+            let r = topDown(line.box)
+            let text = typography(line.text).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty, s.contains(CGPoint(x: r.midX, y: r.midY)) else { return nil }
+            return ["text": String(text.prefix(60)), "box": [round3(r.minX), round3(r.minY), round3(r.width), round3(r.height)]]
+        }
         return ["title": String((title.isEmpty ? "Schéma" : title).prefix(120)),
-                "box": [round3(s.minX), round3(s.minY), round3(s.width), round3(s.height)]]
+                "box": [round3(s.minX), round3(s.minY), round3(s.width), round3(s.height)],
+                "labels": Array(labels.prefix(16))]
     }
 
     #if canImport(UIKit)
