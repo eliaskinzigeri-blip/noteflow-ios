@@ -72,7 +72,7 @@ struct LectureTests {
         let outside = HandwritingReader.Line(text: "Dans le circuit suivant", box: CGRect(x: 0.1, y: 0.8, width: 0.6, height: 0.03), candidate: nil)
         let sj = HandwritingReader.schemaJSON(CGRect(x: 0.3, y: 0.55, width: 0.4, height: 0.25), lines: [outside], inside: [label, outside])
         let labels = sj["labels"] as! [[String: Any]]
-        precondition(labels.count == 1 && labels[0]["text"] as? String == "L1", "étiquettes : \(labels)")
+        precondition(labels.count == 1 && labels[0]["text"] as? String == "L₁", "étiquettes : \(labels)")
         // Documents d'une fiche d'exercices (mise en page de la fiche d'EMC : trois docs en haut, Doc 4 en bas à gauche, Q4 à côté)
         let L = { (t: String, x: CGFloat, y: CGFloat, w: CGFloat) in ScanDocuments.Line(text: t, box: CGRect(x: x, y: y, width: w, height: 0.012)) }
         let fiche = [
