@@ -37,7 +37,7 @@ struct LectureTests {
         precondition((payload["byPage"] as? [[String:Any]])?.count == 2)
         precondition(JSONSerialization.isValidJSONObject(payload))
         // Schémas : une page dessinée (quadrillage clair, lignes de texte, un soulignement, un circuit avec étiquettes)
-        func page(circuit: Bool) -> CGImage {
+        func drawnPage(circuit: Bool) -> CGImage {
             let w = 1000, h = 1300
             let c = CGContext(data:nil,width:w,height:h,bitsPerComponent:8,bytesPerRow:w*4,
                               space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue)!
@@ -61,12 +61,12 @@ struct LectureTests {
             }
             return c.makeImage()!
         }
-        let schemas = SchemaDetector.detect(page(circuit: true))
+        let schemas = SchemaDetector.detect(drawnPage(circuit: true))
         precondition(schemas.count == 1, "schémas : \(schemas)")
         let s = schemas[0]   // origine en haut à gauche : le circuit est entre y = 780 et 1000 sur 1300
         precondition(s.minX < 0.35 && s.maxX > 0.66 && s.minY < 0.61 && s.maxY > 0.76 && s.minY > 0.5, "cadre : \(s)")
         precondition(s.minX < 0.33, "l'étiquette « A » doit être dans le cadre : \(s)")
-        precondition(SchemaDetector.detect(page(circuit: false)).isEmpty, "texte et soulignement ne sont pas des schémas")
+        precondition(SchemaDetector.detect(drawnPage(circuit: false)).isEmpty, "texte et soulignement ne sont pas des schémas")
         print("OK • couleurs, coordonnées, mots, corrections, confiance, pages et schémas")
     }
 }
