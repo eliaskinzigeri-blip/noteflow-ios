@@ -16,15 +16,19 @@ enum ScanDocuments {
 
     // « Doc 1 », « Document 2 », et les lectures fréquentes du chiffre 1 (« Doc l », « Doc I »)
     private static let anchor = try! NSRegularExpression(pattern: #"^\s*doc(?:ument)?s?\s*\.?\s*n?°?\s*([0-9lI|]{1,2})(?=\s|:|$|[.,)\-–])"#, options: [.caseInsensitive])
+    // Lectures abîmées du mot « Doc » (« Dos 1 : », « Dec 3 : », « D0c 2 : ») : acceptées seulement suivies de « : »,
+    // pour ne pas prendre « Des 3 libertés » pour un document
+    private static let loose = try! NSRegularExpression(pattern: #"^\s*d[o0ea][cseé]\s*\.?\s*([0-9lI|]{1,2})\s*:"#, options: [.caseInsensitive])
     // Un titre « Doc n : » au milieu d'une ligne : Vision a collé deux colonnes (« Doc 1 : La conquête… Doc 2 : Extrait… »)
-    private static let inner = try! NSRegularExpression(pattern: #"\s(doc(?:ument)?\s*\.?\s*n?°?\s*[0-9lI|]{1,2}\s*:)"#, options: [.caseInsensitive])
+    private static let inner = try! NSRegularExpression(pattern: #"\s((?:doc(?:ument)?|d[o0ea][cseé])\s*\.?\s*n?°?\s*[0-9lI|]{1,2}\s*:)"#, options: [.caseInsensitive])
     private static let question = try! NSRegularExpression(
         pattern: #"^\s*(?:q\s*\.?\s*\d{1,2}|question\s*\d|\d{1,2}\s*[).]\s+\p{L}|[a-h]\s*\)\s+\p{L}|consigne|exercice\s*\d|activit[ée]\s*\d)"#,
         options: [.caseInsensitive])
 
     static func number(_ text: String) -> Int? {
         let range = NSRange(text.startIndex..., in: text)
-        guard let m = anchor.firstMatch(in: text, range: range), let r = Range(m.range(at: 1), in: text) else { return nil }
+        guard let m = anchor.firstMatch(in: text, range: range) ?? loose.firstMatch(in: text, range: range),
+              let r = Range(m.range(at: 1), in: text) else { return nil }
         return Int(String(text[r]).replacingOccurrences(of: "l", with: "1").replacingOccurrences(of: "I", with: "1")
             .replacingOccurrences(of: "|", with: "1"))
     }

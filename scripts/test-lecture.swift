@@ -107,6 +107,10 @@ struct LectureTests {
                                          L("Texte du document", 0.1, 0.12, 0.2), L("Q 1, doc 1 : Quel est le premier texte ?", 0.1, 0.3, 0.6)])
         precondition(merged.map { $0["n"] as! Int } == [1, 2], "colonnes collées : \(merged)")
         precondition(ScanDocuments.split([L("Q 1, doc 1 : Quel est le premier texte ?", 0.1, 0.3, 0.6)]).count == 1, "une question n'est pas coupée")
+        // « Doc » mal lu (« Dos 1 : », « Dec 3 : ») reconnu ; « Des 3 libertés » n'est pas un document
+        precondition(ScanDocuments.number("Dos 1 : La conquête des libertés") == 1 && ScanDocuments.number("Dec 3 : Les principes") == 3, "Doc mal lu")
+        precondition(ScanDocuments.number("Des 3 libertés individuelles") == nil, "« Des 3 » n'est pas un document")
+        precondition(ScanDocuments.split([L("Dos 1 : La conquête Dec 3 : Les principes", 0.1, 0.08, 0.6)]).count == 2, "colonnes collées avec Doc mal lu")
         // Règles de repérage : les cas de test de ScanRules.json avec le vrai moteur d'iOS (ICU)
         let rulesURL = URL(fileURLWithPath: "ios/NoteFlow/ScanRules.json")
         guard let rules = ScanStructure.load(rulesURL),
