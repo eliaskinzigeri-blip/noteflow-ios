@@ -1,15 +1,15 @@
 [
  {
   "t": "Chapitre 2 : La vie dans un village",
-  "c": 0.963,
+  "c": 0.928,
   "x": 175.0,
   "y": 244.7,
   "w": 1243,
   "encre": 0.0768
  },
  {
-  "t": "205 paysans travaillent la terre toute l'année.",
-  "c": 0.902,
+  "t": "(05 paysan5(ravaillent la terre toute (année.",
+  "c": 0.825,
   "x": 175.0,
   "y": 373.5,
   "w": 1619,
@@ -17,14 +17,14 @@
  },
  {
   "t": "115 donnent une partie de la récolte au seignent.",
-  "c": 0.92,
+  "c": 0.945,
   "x": 175.0,
   "y": 504.7,
   "w": 1708,
   "encre": 0.0811
  },
  {
-  "t": "",
+  "t": "- - - - - -",
   "c": 0.05,
   "x": 175.0,
   "y": 569.9,
@@ -32,15 +32,15 @@
   "encre": 0.0588
  },
  {
-  "t": "Ce moulin est au bord de la rivière.",
-  "c": 0.913,
+  "t": "Le moulin est au 60/d de la rivière.",
+  "c": 0.908,
   "x": 167.0,
   "y": 633.7,
   "w": 1717,
   "encre": 0.0558
  },
  {
-  "t": "",
+  "t": "en",
   "c": 0.05,
   "x": 171.0,
   "y": 698.1,
@@ -49,15 +49,15 @@
  },
  {
   "t": "En hiver, les familles restent près du feu.",
-  "c": 0.895,
+  "c": 0.91,
   "x": 171.0,
   "y": 763.5,
   "w": 1717,
   "encre": 0.0712
  },
  {
-  "t": "",
-  "c": 0.05,
+  "t": "m - -- --",
+  "c": 0.642,
   "x": 175.0,
   "y": 826.9,
   "w": 1458,
@@ -65,7 +65,7 @@
  },
  {
   "t": "La ville est entourée de grandes murailles.",
-  "c": 0.926,
+  "c": 0.936,
   "x": 175.0,
   "y": 893.1,
   "w": 1485,

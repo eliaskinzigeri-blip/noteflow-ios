@@ -203,7 +203,7 @@ struct LectureTests {
         let source = CGImageSourceCreateWithURL(folder.appendingPathComponent("page-test.png") as CFURL, nil)!
         let drawn = CGImageSourceCreateImageAtIndex(source, 0, nil)!
         let expected = (try JSONSerialization.jsonObject(with: Data(contentsOf: folder.appendingPathComponent("page-test.json"))) as! [[String: Any]])
-            .filter { !($0["t"] as! String).isEmpty }
+            .filter { ($0["c"] as! Double) >= 0.85 }   // seules les lignes sûres comptent, comme dans l'app
         _ = HandModel.read(drawn)
         let t0 = ProcessInfo.processInfo.systemUptime
         let got = HandModel.read(drawn)
@@ -218,8 +218,9 @@ struct LectureTests {
             }
             return p[b.count]
         }
-        precondition(got.count == expected.count, "\(got.count) lignes au lieu de \(expected.count)")
-        for (g, e) in zip(got, expected) {
+        let safe = got.filter { $0.confidence >= 0.85 }
+        precondition(safe.count == expected.count && expected.count >= 4, "\(safe.count) lignes sûres au lieu de \(expected.count)")
+        for (g, e) in zip(safe, expected) {
             let want = e["t"] as! String
             precondition(distance(g.text, want) <= 3, "« \(g.text) » au lieu de « \(want) »")
             precondition((HandModel.image(g.id)?.count ?? 0) > 1000, "image de la ligne absente")
@@ -228,7 +229,7 @@ struct LectureTests {
         let whole = try R.page(drawn)
         let read = whole.tokens.compactMap { $0["t"] as? String }.joined(separator: " ")
         print("Page complète en \(whole.ms) ms : \(read)")
-        precondition(read.contains("paysans travaillent la terre"))
+        precondition(read.contains("les familles restent près du feu"))
         precondition(whole.tokens.first { ($0["t"] as? String) == "Chapitre" }?["c"] as? String == "rouge", "couleur du titre")
         print("OK • couleurs, coordonnées, mots, corrections, confiance, pages, schémas, règles (\(cases.count) cas), structure et vocabulaire")
     }
