@@ -64,7 +64,9 @@ enum HandwritingReader {
         let text: String
         let box: CGRect
         let candidate: VNRecognizedText?
-        var confidence: Double { Double(candidate?.confidence ?? 0) }
+        var rects: [CGRect] = []              // cadre de chaque mot, lignes lues par HandModel
+        var sure: Double? = nil               // confiance de HandModel ; nil = lu par Vision
+        var confidence: Double { sure ?? Double(candidate?.confidence ?? 0) }
     }
 
     private static let context = CIContext(options: [.cacheIntermediates: false])

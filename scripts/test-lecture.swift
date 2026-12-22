@@ -1,6 +1,7 @@
 import Foundation
 import CoreGraphics
 import CoreText
+import ImageIO
 
 @main
 struct LectureTests {
@@ -196,6 +197,38 @@ struct LectureTests {
         print("Fiche en petite écriture : page entière \(Int(recall(fullRead) * 100)) %, bandes \(Int(recall(bandRead) * 100)) %, petite écriture repérée : \(R.smallText(fullRead)), \(fullRead.count) / \(bandRead.count) lignes")
         precondition(!bandRead.isEmpty, "lecture par bandes vide")
         precondition(recall(bandRead) >= recall(fullRead) - 0.05, "les bandes lisent moins bien que la page entière")
+        // Modèle de son écriture : la page inventée doit être lue comme à l'entraînement (mêmes lignes, même texte)
+        precondition(HandModel.available, "modèle d'écriture absent")
+        let folder = URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "scripts")
+        let source = CGImageSourceCreateWithURL(folder.appendingPathComponent("page-test.png") as CFURL, nil)!
+        let drawn = CGImageSourceCreateImageAtIndex(source, 0, nil)!
+        let expected = (try JSONSerialization.jsonObject(with: Data(contentsOf: folder.appendingPathComponent("page-test.json"))) as! [[String: Any]])
+            .filter { !($0["t"] as! String).isEmpty }
+        _ = HandModel.read(drawn)
+        let t0 = ProcessInfo.processInfo.systemUptime
+        let got = HandModel.read(drawn)
+        print("Modèle d'écriture : \(got.count) lignes en \(Int((ProcessInfo.processInfo.systemUptime - t0) * 1000)) ms")
+        for l in got { print("  \(String(format: "%.2f", l.confidence)) \(l.text)") }
+        func distance(_ a: String, _ b: String) -> Int {
+            let b = Array(b); var p = Array(0...b.count)
+            for (i, x) in a.enumerated() {
+                var c = [i + 1]
+                for j in b.indices { c.append(min(p[j] + (x == b[j] ? 0 : 1), p[j + 1] + 1, c[j] + 1)) }
+                p = c
+            }
+            return p[b.count]
+        }
+        precondition(got.count == expected.count, "\(got.count) lignes au lieu de \(expected.count)")
+        for (g, e) in zip(got, expected) {
+            let want = e["t"] as! String
+            precondition(distance(g.text, want) <= 3, "« \(g.text) » au lieu de « \(want) »")
+            precondition(g.words.count == g.text.split(separator: " ").count)
+        }
+        let whole = try R.page(drawn)
+        let read = whole.tokens.compactMap { $0["t"] as? String }.joined(separator: " ")
+        print("Page complète en \(whole.ms) ms : \(read)")
+        precondition(read.contains("paysans travaillent la terre"))
+        precondition(whole.tokens.first { ($0["t"] as? String) == "Chapitre" }?["c"] as? String == "rouge", "couleur du titre")
         print("OK • couleurs, coordonnées, mots, corrections, confiance, pages, schémas, règles (\(cases.count) cas), structure et vocabulaire")
     }
 }

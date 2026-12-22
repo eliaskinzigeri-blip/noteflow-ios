@@ -133,6 +133,7 @@ extension HandwritingReader {
                     guard s.contains(where: { "ILAVXCDM".contains($0) }) else { return s }
                     return String(typography(prefix + s).dropFirst(prefix.count))
                 }
+                let first = i
                 var word = convert(String(raw[start..<end]))
                 if i+1 < ranges.count && word.count <= 12 {
                     let next = ranges[i+1].upperBound
@@ -143,7 +144,8 @@ extension HandwritingReader {
                         end = next
                     }
                 }
-                let rect = (try? line.candidate?.boundingBox(for: start..<end))?.boundingBox ?? line.box
+                let rect = line.rects.count == ranges.count ? line.rects[first].union(line.rects[i])
+                    : (try? line.candidate?.boundingBox(for: start..<end))?.boundingBox ?? line.box
                 let (color, highlighted) = ink?.sample(rect) ?? (nil,false)
                 let (fixed, suggestion) = fixes[word].map { ($0, nil as String?) }
                     ?? ScanVocabulary.suggest(word, from: nearby, seen: seen, infer: infer)
@@ -165,6 +167,33 @@ extension HandwritingReader {
         return Page(tokens: tokens, confidence: total / Double(max(1,weight)), ms: 0)
     }
 
+    /// Lignes manuscrites sûres. Sous 0,8 le modèle est devant de l'imprimé ou un dessin (mesuré sur ses pages).
+    static func handwriting(_ cg: CGImage) -> [Line] {
+        HandModel.read(cg).filter { $0.confidence >= 0.8 && $0.text.filter { $0.isLetter || $0.isNumber }.count >= 2 }
+            .map { Line(text: $0.text, box: $0.box, candidate: nil, rects: $0.words, sure: $0.confidence) }
+    }
+    /// La ligne du modèle `h` couvre-t-elle la ligne `v` de Vision ?
+    static func covers(_ h: Line, _ v: Line) -> Bool {
+        let shared = min(h.box.maxX, v.box.maxX) - max(h.box.minX, v.box.minX)
+        return shared >= 0.6 * v.box.width && v.box.midY > h.box.minY && v.box.midY < h.box.maxY
+            && abs(v.box.midY - h.box.midY) < 0.6 * max(h.box.height, v.box.height)
+    }
+    /// Remplace les lignes de Vision par celles du modèle, à la même place dans l'ordre de lecture
+    static func combine(_ vision: [Line], _ hand: [Line]) -> [Line] {
+        guard !hand.isEmpty else { return vision }
+        var out = vision
+        for h in hand {
+            let hit = out.indices.filter { out[$0].sure == nil && covers(h, out[$0]) }
+            // Vision a lu une ligne nettement plus longue (imprimé, ligne coupée) : la sienne est gardée
+            if hit.isEmpty, out.contains(where: { $0.sure == nil && $0.box.intersects(h.box) && abs($0.box.midY - h.box.midY) < 0.3 * h.box.height
+                && $0.box.width > 1.5 * h.box.width }) { continue }
+            let at = hit.first ?? out.firstIndex { $0.box.midY < h.box.midY } ?? out.count
+            for i in hit.reversed() { out.remove(at: i) }
+            out.insert(h, at: min(at, out.count))
+        }
+        return out
+    }
+
     /// `budget` : secondes pour cette page. La première lecture est toujours faite ; les relectures (sans quadrillage,
     /// contrastée, réduite, détaillée) seulement s'il reste du temps, de la plus utile à la moins utile.
     static func page(_ cg: CGImage, corrections: [String:String] = [:], budget: TimeInterval = 2.5) throws -> Page {
@@ -176,11 +205,15 @@ extension HandwritingReader {
         // Lecture par bandes désactivée : sur une page quadrillée elle inventait des lignes répétées dans la leçon
         let bands: [Line] = []
         let original = bands.isEmpty ? full : merge(bands, full)
-        let clean = left() ? cleaned(cg, orientation: .up) : []   // sans le quadrillage du cahier
-        let contrast = left() ? contrasted(cg, orientation: .up) : []
+        // Son écriture : lue par le modèle entraîné sur ses cahiers. L'imprimé reste à Vision.
+        let hand = handwriting(cg)
+        let known = full.isEmpty ? false : Double(full.filter { v in hand.contains { covers($0, v) } }.count) >= 0.6 * Double(full.count)
+        let more = { !known && left() }       // page déjà lue par le modèle : relectures de Vision inutiles
+        let clean = more() ? cleaned(cg, orientation: .up) : []   // sans le quadrillage du cahier
+        let contrast = more() ? contrasted(cg, orientation: .up) : []
         let base = merge(merge(original, clean), contrast)
-        let small = left() ? smaller(cg, orientation: .up) : []
-        let all = order(splitTall(choose(merge(base, small), small), using: small))
+        let small = more() ? smaller(cg, orientation: .up) : []
+        let all = combine(order(splitTall(choose(merge(base, small), small), using: small)), hand)
         // Schémas : les étiquettes du dessin (A, B, L₁…) ne font pas partie du texte de la leçon
         let found = SchemaDetector.detect(cg).filter { !isTable($0, lines: all) }
         let lines = all.filter { line in
@@ -188,7 +221,7 @@ extension HandwritingReader {
             return !found.contains { $0.contains(CGPoint(x: r.midX, y: r.midY)) }
         }
         let dense = lines.reduce(0) { $0 + $1.text.count } > 800
-        let extra = dense && left() ? detail(cg) : []
+        let extra = dense && more() ? detail(cg) : []
         let alternatives = original + full + clean + small + contrast + extra
         let result = words(ranked(lines, alternatives: alternatives), ink: Ink(cg), corrections: corrections,
                            alternatives: alternatives, infer: true)
