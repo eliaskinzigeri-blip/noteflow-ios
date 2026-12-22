@@ -110,6 +110,9 @@ struct LectureTests {
         // « Doc » mal lu (« Dos 1 : », « Dec 3 : ») reconnu ; « Des 3 libertés » n'est pas un document
         precondition(ScanDocuments.number("Dos 1 : La conquête des libertés") == 1 && ScanDocuments.number("Dec 3 : Les principes") == 3, "Doc mal lu")
         precondition(ScanDocuments.number("Des 3 libertés individuelles") == nil, "« Des 3 » n'est pas un document")
+        // Vrai scan : « los 2 : » collé au titre de la partie sur la même ligne
+        let real = ScanDocuments.split([L("Partie 1 : Garantir et définir les libertés. los 2 : Extrait de la déclaration", 0.3, 0.05, 0.6)])
+        precondition(real.count == 2 && ScanDocuments.number(real[1].text) == 2, "los 2 : \(real.map(\.text))")
         precondition(ScanDocuments.split([L("Dos 1 : La conquête Dec 3 : Les principes", 0.1, 0.08, 0.6)]).count == 2, "colonnes collées avec Doc mal lu")
         // Règles de repérage : les cas de test de ScanRules.json avec le vrai moteur d'iOS (ICU)
         let rulesURL = URL(fileURLWithPath: "ios/NoteFlow/ScanRules.json")
