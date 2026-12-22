@@ -148,9 +148,9 @@ extension HandwritingReader {
                     : (try? line.candidate?.boundingBox(for: start..<end))?.boundingBox ?? line.box
                 let (color, highlighted) = ink?.sample(rect) ?? (nil,false)
                 let (fixed, suggestion) = fixes[word].map { ($0, nil as String?) }
-                    ?? ScanVocabulary.suggest(word, from: nearby, seen: seen, infer: infer)
+                    ?? (line.id != nil ? (word, nil) : ScanVocabulary.suggest(word, from: nearby, seen: seen, infer: infer))  // son écriture : dictionnaire déjà appliqué, image à l'appui
                 var token: [String: Any] = ["t":fixed]
-                if line.confidence < 0.6 || suggestion != nil || (word != fixed && fixes[word] == nil) { token["u"] = true }
+                if line.confidence < 0.6 || !line.doubt.isDisjoint(with: first...i) || suggestion != nil || (word != fixed && fixes[word] == nil) { token["u"] = true }
                 if let suggestion { token["s"] = suggestion }
                 if fixed != word { token["raw"] = word }
                 if let color { token["c"] = color; counts[color,default:0] += word.count }
@@ -171,7 +171,7 @@ extension HandwritingReader {
     /// Lignes manuscrites sûres. Sous 0,8 le modèle est devant de l'imprimé ou un dessin (mesuré sur ses pages).
     static func handwriting(_ cg: CGImage) -> [Line] {
         HandModel.read(cg).filter { $0.confidence >= 0.8 && $0.text.filter { $0.isLetter || $0.isNumber }.count >= 2 }
-            .map { Line(text: $0.text, box: $0.box, candidate: nil, rects: $0.words, sure: $0.confidence, id: $0.id) }
+            .map { Line(text: $0.text, box: $0.box, candidate: nil, rects: $0.words, sure: $0.confidence, id: $0.id, doubt: $0.doubt) }
     }
     /// La ligne du modèle `h` couvre-t-elle la ligne `v` de Vision ?
     static func covers(_ h: Line, _ v: Line) -> Bool {
