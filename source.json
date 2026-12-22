@@ -17,12 +17,12 @@
       "category": "education",
       "versions": [
         {
-          "version": "1.0.97",
-          "buildVersion": "97",
-          "date": "2026-12-22T21:16:38Z",
-          "localizedDescription": "Scans : page remise dans le bon sens, lignes lues en parallèle",
-          "downloadURL": "https://github.com/eliaskinzigeri-blip/noteflow-ios/releases/download/v1.0.97/NoteFlow.ipa",
-          "size": 17690451,
+          "version": "1.0.98",
+          "buildVersion": "98",
+          "date": "2026-12-22T21:26:24Z",
+          "localizedDescription": "Sens de la page : une fiche imprimée déjà droite n'est plus testée dans les quatre sens",
+          "downloadURL": "https://github.com/eliaskinzigeri-blip/noteflow-ios/releases/download/v1.0.98/NoteFlow.ipa",
+          "size": 17690471,
           "minOSVersion": "17.0"
         }
       ],
