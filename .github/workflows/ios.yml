@@ -9,6 +9,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Machine (macos-latest, macos-15, macos-26…) si la file d'attente est bloquée
+        default: ''
 
 permissions:
   contents: write
@@ -19,7 +23,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ${{ vars.IOS_RUNNER || 'macos-latest' }}
+    runs-on: ${{ inputs.runner || vars.IOS_RUNNER || 'macos-latest' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
