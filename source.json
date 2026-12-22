@@ -17,12 +17,12 @@
       "category": "education",
       "versions": [
         {
-          "version": "1.0.91",
-          "buildVersion": "91",
-          "date": "2026-12-22T12:23:26Z",
-          "localizedDescription": "Scan : l'exercice d'une fiche à documents = les lignes hors des documents (questions, réponses, corrections, avec leur encre)",
-          "downloadURL": "https://github.com/eliaskinzigeri-blip/noteflow-ios/releases/download/v1.0.91/NoteFlow.ipa",
-          "size": 1068074,
+          "version": "1.0.96",
+          "buildVersion": "96",
+          "date": "2026-12-22T17:25:15Z",
+          "localizedDescription": "Scan : modèle final de lecture de son écriture (28 pages), page de test adaptée",
+          "downloadURL": "https://github.com/eliaskinzigeri-blip/noteflow-ios/releases/download/v1.0.96/NoteFlow.ipa",
+          "size": 17681140,
           "minOSVersion": "17.0"
         }
       ],
