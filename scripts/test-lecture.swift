@@ -3,6 +3,21 @@ import CoreGraphics
 import CoreText
 import ImageIO
 
+/// Page de manuel inventée, en caractères d'imprimerie
+func printedPage() -> CGImage {
+    let c = CGContext(data: nil, width: 1000, height: 1400, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+    c.setFillColor(red: 1, green: 1, blue: 1, alpha: 1); c.fill(CGRect(x: 0, y: 0, width: 1000, height: 1400))
+    let font = CTFontCreateWithName("Times New Roman" as CFString, 34, nil)
+    for (i, t) in ["La révolution industrielle en Europe", "Au début du siècle, les machines à vapeur changent", "le travail dans les usines et dans les villes.",
+                   "Les ouvriers travaillent plus de douze heures par jour", "et leurs enfants aussi. Le chemin de fer permet de", "transporter les marchandises et les voyageurs.",
+                   "Les villes grandissent très vite autour des usines."].enumerated() {
+        c.textPosition = CGPoint(x: 90, y: 1250 - 70 * i)
+        CTLineDraw(CTLineCreateWithAttributedString(NSAttributedString(string: t, attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font])), c)
+    }
+    return c.makeImage()!
+}
+
 @main
 struct LectureTests {
     static func main() throws {
@@ -225,6 +240,16 @@ struct LectureTests {
             precondition(distance(g.text, want) <= 3, "« \(g.text) » au lieu de « \(want) »")
             precondition((HandModel.image(g.id)?.count ?? 0) > 1000, "image de la ligne absente")
             precondition(g.words.count == g.text.split(separator: " ").count)
+        }
+        // Sens de la page : manuscrite (modèle) et imprimée (Vision), photographiées dans les quatre sens
+        for (name, page) in [("manuscrite", drawn), ("imprimée", printedPage())] {
+            for d in [0, 90, 180, 270] {
+                let t = ProcessInfo.processInfo.systemUptime
+                let found = R.straight(R.rotated(page, d)!)
+                print("Page \(name) tournée de \(d)° : à tourner de \(found.turn)° (\(Int((ProcessInfo.processInfo.systemUptime - t) * 1000)) ms)")
+                precondition(found.turn == (360 - d) % 360, "mauvais sens")
+                precondition(found.image.width == page.width && found.image.height == page.height)
+            }
         }
         let whole = try R.page(drawn)
         let read = whole.tokens.compactMap { $0["t"] as? String }.joined(separator: " ")

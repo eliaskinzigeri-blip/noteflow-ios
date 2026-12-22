@@ -47,7 +47,7 @@ final class DocScanner: NSObject, VNDocumentCameraViewControllerDelegate {
                 for i in 0..<count {
                     autoreleasepool {
                         let original = scan.imageOfPage(at: i)
-                        let image = Self.thumbnail(original, maxSide: 1800)
+                        let image = Self.straight(Self.thumbnail(original, maxSide: 1800)).image  // remise dans le bon sens
                         if let data = image.jpegData(compressionQuality: 0.8) {
                             pages.append("data:image/jpeg;base64," + data.base64EncodedString())
                             // Lecture en plus haute définition (petite écriture) ; 1800 px au-delà de 3 pages (mémoire)
@@ -178,11 +178,12 @@ final class DocScanner: NSObject, VNDocumentCameraViewControllerDelegate {
                     let started = ProcessInfo.processInfo.systemUptime
                     var local: [String: Any]
                     if let data, let image = UIImage(data: data) {
+                        let (small, turn) = DocScanner.straight(DocScanner.resized(image, maxSide: 1800))
                         do {
-                            // Haute définition : la petite écriture d'une fiche entière se lit bien mieux
-                            let page = try HandwritingReader.page(DocScanner.resized(image, maxSide: 1800), budget: 4.5)
+                            let page = try HandwritingReader.page(small, budget: 4.5)
                             local = HandwritingReader.payload([page]) ?? ["error": "aucun texte lu sur cette photo"]
                         } catch { local = ["error": error.localizedDescription] }
+                        local["turn"] = turn   // le site tourne sa photo pareil : les cadres lus tombent au bon endroit
                     } else { local = ["error": "photo illisible"] }
                     local["wall"] = Int((ProcessInfo.processInfo.systemUptime - started) * 1000)
                     DispatchQueue.main.async { replyHandler(local, nil) }
@@ -195,13 +196,20 @@ final class DocScanner: NSObject, VNDocumentCameraViewControllerDelegate {
                     for i in ids { if let d = HandModel.image(i) { out[i] = d.base64EncodedString() } }
                     DispatchQueue.main.async { replyHandler(out, nil) }
                 }
+            case "turn":
+                // Photo sans lecture (dictée, schéma…) : seulement de combien la tourner pour qu'elle soit droite
+                let data = (body["data"] as? String).flatMap { Data(base64Encoded: $0, options: .ignoreUnknownCharacters) }
+                DispatchQueue.global(qos: .userInitiated).async {
+                    let turn = data.flatMap(UIImage.init(data:)).map { DocScanner.straight(DocScanner.resized($0, maxSide: 1800)).turn } ?? 0
+                    DispatchQueue.main.async { replyHandler(["turn": turn], nil) }
+                }
             case "calib":
                 // Calibrage : les lignes manuscrites d'une photo, avec leur image et ce que le modèle a lu
                 let data = (body["data"] as? String).flatMap { Data(base64Encoded: $0, options: .ignoreUnknownCharacters) }
                 DispatchQueue.global(qos: .userInitiated).async {
                     var out: [String: Any] = ["error": "photo illisible"]
                     if let data, let image = UIImage(data: data) {
-                        let small = DocScanner.upright(DocScanner.resized(image, maxSide: 1800))
+                        let small = DocScanner.straight(DocScanner.resized(image, maxSide: 1800)).image
                         let lines: [[String: Any]] = small.cgImage.map(HandModel.read)?.filter { $0.confidence >= 0.55 }.compactMap { l in
                             guard let d = HandModel.image(l.id) else { return nil }
                             return ["id": l.id, "text": l.text, "sure": l.confidence, "img": d.base64EncodedString()]
@@ -222,6 +230,14 @@ final class DocScanner: NSObject, VNDocumentCameraViewControllerDelegate {
                 }
             }
         }
+    }
+
+    /// Page remise dans le bon sens, et de combien elle a été tournée
+    static func straight(_ image: UIImage) -> (image: UIImage, turn: Int) {
+        let image = upright(image)
+        guard let cg = image.cgImage else { return (image, 0) }
+        let found = HandwritingReader.straight(cg)
+        return (UIImage(cgImage: found.image), found.turn)
     }
 
     static func upright(_ image: UIImage) -> UIImage {

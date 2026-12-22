@@ -296,3 +296,51 @@ enum HandwritingReader {
     }
     #endif
 }
+
+// MARK: Sens de la page
+
+extension HandwritingReader {
+    /// De combien tourner la photo (0, 90, 180 ou 270°, sens des aiguilles d'une montre) pour que le texte soit droit,
+    /// et l'image droite. Page manuscrite déjà droite : une seule lecture, reprise ensuite par `page`.
+    static func straight(_ cg: CGImage) -> (image: CGImage, turn: Int) {
+        let lines = HandModel.read(cg), here = HandModel.sureness(lines)
+        func stay() -> (CGImage, Int) { HandModel.keep(cg, lines); return (cg, 0) }
+        if here >= 0.88 { return stay() }     // à l'envers, le modèle monte jusqu'à 0,82 (mesuré sur ses pages)
+        let others = [90, 180, 270].compactMap { d in rotated(cg, d).map { (image: $0, turn: d) } }
+        let hand = others.map { HandModel.sureness($0.image) }
+        if let i = hand.indices.max(by: { hand[$0] < hand[$1] }), hand[i] >= 0.8, hand[i] > here + 0.06 { return others[i] }
+        if here >= 0.8 { return stay() }
+        // Page imprimée, ou presque sans écriture : Vision compte les vrais mots lus à l'endroit dans chaque sens
+        let base = words(cg)
+        let printed = others.map { words($0.image) }
+        if let i = printed.indices.max(by: { printed[$0] < printed[$1] }), printed[i] >= 20, Double(printed[i]) > 1.5 * Double(base) { return others[i] }
+        return stay()
+    }
+
+    /// Lettres des mots connus, dans les lignes que Vision voit à l'endroit (il lit aussi un texte tourné : ses coins le disent)
+    static func words(_ cg: CGImage) -> Int {
+        let s = min(1, 1400 / Double(max(cg.width, cg.height)))
+        let small = s < 1 ? rotated(cg, 0, scale: s) ?? cg : cg
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        request.recognitionLanguages = ["fr-FR"]
+        try? VNImageRequestHandler(cgImage: small, orientation: .up, options: [:]).perform([request])
+        return (request.results ?? []).reduce(0) { sum, o in
+            let dx = Double(o.topRight.x - o.topLeft.x) * Double(small.width), dy = Double(o.topRight.y - o.topLeft.y) * Double(small.height)
+            guard dx > 2 * abs(dy), o.topLeft.y > o.bottomLeft.y, let t = o.topCandidates(1).first else { return sum }
+            return sum + ScanVocabulary.score(t.string)
+        }
+    }
+
+    static func rotated(_ cg: CGImage, _ degrees: Int, scale: Double = 1) -> CGImage? {
+        let w = (Double(cg.width) * scale).rounded(), h = (Double(cg.height) * scale).rounded(), side = degrees % 180 != 0
+        guard let c = CGContext(data: nil, width: Int(side ? h : w), height: Int(side ? w : h), bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        c.interpolationQuality = .high
+        c.translateBy(x: Double(c.width) / 2, y: Double(c.height) / 2)
+        c.rotate(by: -Double(degrees) * .pi / 180)
+        c.draw(cg, in: CGRect(x: -w / 2, y: -h / 2, width: w, height: h))
+        return c.makeImage()
+    }
+}

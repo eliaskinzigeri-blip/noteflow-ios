@@ -27,10 +27,48 @@ enum HandModel {
     static let french = French()
     static var available: Bool { liner != nil && reader != nil && french != nil }
 
+    /// Lignes lues en même temps sur plusieurs cœurs, rendues dans l'ordre de la page
+    private static func parallel<T>(_ items: [[CGPoint]], _ work: ([CGPoint]) -> T?) -> [T] {
+        var out = [T?](repeating: nil, count: items.count)
+        let safe = NSLock()
+        DispatchQueue.concurrentPerform(iterations: items.count) { i in
+            let one = work(items[i])
+            safe.lock(); out[i] = one; safe.unlock()
+        }
+        return out.compactMap { $0 }
+    }
+
+    /// Lecture déjà faite pour redresser la page : reprise telle quelle au lieu de tout relire (une seule fois par image)
+    private static var ready = [(CGImage, [Line])]()
+    static func keep(_ cg: CGImage, _ lines: [Line]) {
+        lock.lock(); defer { lock.unlock() }
+        ready.append((cg, lines))
+        if ready.count > 6 { ready.removeFirst() }
+    }
+    private static func kept(_ cg: CGImage) -> [Line]? {
+        lock.lock(); defer { lock.unlock() }
+        return ready.firstIndex { $0.0 === cg }.map { ready.remove(at: $0).1 }
+    }
+
+    /// Sûreté du modèle sur les plus longues lignes : nettement plus haute quand la page est dans le bon sens
+    static func sureness(_ lines: [Line]) -> Double {
+        median(lines.sorted { $0.box.width > $1.box.width }.prefix(6).map(\.confidence))
+    }
+    static func sureness(_ cg: CGImage) -> Double {
+        guard available, let px = Pixels(cg), let found = lines(px) else { return 0 }
+        let f = Double(min(px.w, px.h)) / 1512
+        let long = found.sorted { $0.last!.x - $0[0].x > $1.last!.x - $1[0].x }.prefix(6)
+        return median(parallel(Array(long)) { base in
+            probabilities(gray(strip(px, base, up: 42 * f, down: 22 * f))).map { confidence($0.0, $0.1) }
+        })
+    }
+    private static func median(_ v: [Double]) -> Double { v.count < 2 ? 0 : v.sorted()[v.count / 2] }
+
     static func read(_ cg: CGImage) -> [Line] {
+        if let done = kept(cg) { return done }
         guard available, let px = Pixels(cg), let found = lines(px) else { return [] }
         let f = Double(min(px.w, px.h)) / 1512
-        return found.compactMap { base in
+        return parallel(found) { base in
             let raw = strip(px, base, up: 42 * f, down: 22 * f), s = gray(raw)
             guard let (p, steps) = probabilities(s) else { return nil }
             let sure = confidence(p, steps)
@@ -335,7 +373,7 @@ final class French {
     private let low = HandModel.symbols.map { $0.map { String($0).lowercased() } ?? "" }
     private let letter = HandModel.symbols.map { $0?.isLetter ?? false }
     private let space = UInt8(99), blank: Float = -1e9
-    private lazy var ends = Set(HandModel.symbols.indices.filter { HandModel.symbols[$0].map { " ,.;:!?)'»-".contains($0) } ?? false }.map(UInt8.init))
+    private let ends = Set(HandModel.symbols.indices.filter { HandModel.symbols[$0].map { " ,.;:!?)'»-".contains($0) } ?? false }.map(UInt8.init))
 
     init?(url: URL? = Bundle.main.url(forResource: "Francais", withExtension: "bin")) {
         guard let url, let d = try? Data(contentsOf: url), d.count > 4 else { return nil }
