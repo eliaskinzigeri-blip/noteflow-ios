@@ -103,7 +103,7 @@ struct WebView: UIViewRepresentable {
     static func scripts(_ controller: WKUserContentController) {
         controller.removeAllUserScripts()
         // Prévient le site que cette version de l'app sait scanner des documents (les boutons photo ouvrent alors le scanner)
-        controller.addUserScript(WKUserScript(source: "window.nfScanner = true; window.nfReader = true;", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        controller.addUserScript(WKUserScript(source: "window.nfScanner = true; window.nfReader = true; window.nfCalib = true;", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         // Version de l'app, pour que le site dise quand une mise à jour manque (lecture du scan sur l'iPhone…)
         let version = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "").filter { $0.isNumber || $0 == "." }
         controller.addUserScript(WKUserScript(source: "window.nfAppVersion = \"\(version)\";", injectionTime: .atDocumentStart, forMainFrameOnly: true))

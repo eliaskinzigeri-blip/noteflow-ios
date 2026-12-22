@@ -222,6 +222,7 @@ struct LectureTests {
         for (g, e) in zip(got, expected) {
             let want = e["t"] as! String
             precondition(distance(g.text, want) <= 3, "« \(g.text) » au lieu de « \(want) »")
+            precondition((HandModel.image(g.id)?.count ?? 0) > 1000, "image de la ligne absente")
             precondition(g.words.count == g.text.split(separator: " ").count)
         }
         let whole = try R.page(drawn)

@@ -66,6 +66,7 @@ enum HandwritingReader {
         let candidate: VNRecognizedText?
         var rects: [CGRect] = []              // cadre de chaque mot, lignes lues par HandModel
         var sure: Double? = nil               // confiance de HandModel ; nil = lu par Vision
+        var id: String? = nil                 // image de la ligne chez HandModel
         var confidence: Double { sure ?? Double(candidate?.confidence ?? 0) }
     }
 

@@ -187,6 +187,29 @@ final class DocScanner: NSObject, VNDocumentCameraViewControllerDelegate {
                     local["wall"] = Int((ProcessInfo.processInfo.systemUptime - started) * 1000)
                     DispatchQueue.main.async { replyHandler(local, nil) }
                 }
+            case "lines":
+                // Images de lignes déjà lues, pour apprendre d'un mot corrigé
+                let ids = (body["ids"] as? [String] ?? []).prefix(80)
+                DispatchQueue.global(qos: .userInitiated).async {
+                    var out = [String: String]()
+                    for i in ids { if let d = HandModel.image(i) { out[i] = d.base64EncodedString() } }
+                    DispatchQueue.main.async { replyHandler(out, nil) }
+                }
+            case "calib":
+                // Calibrage : les lignes manuscrites d'une photo, avec leur image et ce que le modèle a lu
+                let data = (body["data"] as? String).flatMap { Data(base64Encoded: $0, options: .ignoreUnknownCharacters) }
+                DispatchQueue.global(qos: .userInitiated).async {
+                    var out: [String: Any] = ["error": "photo illisible"]
+                    if let data, let image = UIImage(data: data) {
+                        let small = DocScanner.upright(DocScanner.resized(image, maxSide: 1800))
+                        let lines: [[String: Any]] = small.cgImage.map(HandModel.read)?.filter { $0.confidence >= 0.55 }.compactMap { l in
+                            guard let d = HandModel.image(l.id) else { return nil }
+                            return ["id": l.id, "text": l.text, "sure": l.confidence, "img": d.base64EncodedString()]
+                        } ?? []
+                        out = HandModel.available ? ["lines": lines] : ["error": "modèle d'écriture absent"]
+                    }
+                    DispatchQueue.main.async { replyHandler(out, nil) }
+                }
             default:
                 // La réponse ne doit partir qu'une fois (sinon WebKit ferme l'app)
                 var replied = false
@@ -199,6 +222,13 @@ final class DocScanner: NSObject, VNDocumentCameraViewControllerDelegate {
                 }
             }
         }
+    }
+
+    static func upright(_ image: UIImage) -> UIImage {
+        guard image.imageOrientation != .up else { return image }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: image.size, format: format).image { _ in image.draw(at: .zero) }
     }
 
     static func resized(_ image: UIImage, maxSide: CGFloat) -> UIImage {

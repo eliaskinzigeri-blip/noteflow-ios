@@ -155,6 +155,7 @@ extension HandwritingReader {
                 if fixed != word { token["raw"] = word }
                 if let color { token["c"] = color; counts[color,default:0] += word.count }
                 if highlighted { token["h"] = true }
+                if let id = line.id { token["l"] = id }
                 tokens.append(token)
                 weight += word.count
                 total += Double(word.count) * line.confidence
@@ -170,7 +171,7 @@ extension HandwritingReader {
     /// Lignes manuscrites sûres. Sous 0,8 le modèle est devant de l'imprimé ou un dessin (mesuré sur ses pages).
     static func handwriting(_ cg: CGImage) -> [Line] {
         HandModel.read(cg).filter { $0.confidence >= 0.8 && $0.text.filter { $0.isLetter || $0.isNumber }.count >= 2 }
-            .map { Line(text: $0.text, box: $0.box, candidate: nil, rects: $0.words, sure: $0.confidence) }
+            .map { Line(text: $0.text, box: $0.box, candidate: nil, rects: $0.words, sure: $0.confidence, id: $0.id) }
     }
     /// La ligne du modèle `h` couvre-t-elle la ligne `v` de Vision ?
     static func covers(_ h: Line, _ v: Line) -> Bool {

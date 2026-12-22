@@ -1,6 +1,7 @@
 import Foundation
 import CoreGraphics
 import CoreML
+import ImageIO
 
 /// Lecture de l'écriture d'Elias par son propre modèle, sur l'iPhone et hors ligne.
 /// `Lignes` suit chaque ligne d'écriture, `Ecriture` lit la ligne redressée, `Francais.bin` départage les mots.
@@ -10,6 +11,7 @@ enum HandModel {
         let text: String
         let confidence: Double                // 0…1, sûreté moyenne par lettre
         let base: [CGPoint]                   // ligne de base, en pixels, origine en haut à gauche
+        let id: String                        // retrouve l'image de la ligne (`image(_:)`) pour apprendre d'une correction
         let words: [CGRect]                   // cadre de chaque mot, pour la couleur de l'encre
         let box: CGRect                       // cadre normalisé, origine en bas à gauche (comme Vision)
     }
@@ -29,7 +31,7 @@ enum HandModel {
         guard available, let px = Pixels(cg), let found = lines(px) else { return [] }
         let f = Double(min(px.w, px.h)) / 1512
         return found.compactMap { base in
-            let s = gray(strip(px, base, up: 42 * f, down: 22 * f))
+            let raw = strip(px, base, up: 42 * f, down: 22 * f), s = gray(raw)
             guard let (p, steps) = probabilities(s) else { return nil }
             let sure = confidence(p, steps)
             let text = french!.decode(p, steps)
@@ -50,8 +52,31 @@ enum HandModel {
                 let y = interp((a + b) / 2, xs, ys)
                 return CGRect(x: a / W, y: 1 - (y + 6 * f) / H, width: max(1, b - a) / W, height: 28 * f / H)
             }
-            return Line(text: text, confidence: sure, base: base, words: words, box: box)
+            let id = String(UUID().uuidString.prefix(12))
+            remember(id, raw)
+            return Line(text: text, confidence: sure, base: base, id: id, words: words, box: box)
         }
+    }
+
+    // MARK: Images des lignes lues (en mémoire seulement, les 300 dernières)
+
+    private static var strips = [String: Strip](), recent = [String](), lock = NSLock()
+    private static func remember(_ id: String, _ s: Strip) {
+        lock.lock(); defer { lock.unlock() }
+        strips[id] = s; recent.append(id)
+        while recent.count > 300 { strips[recent.removeFirst()] = nil }
+    }
+    /// Ligne redressée en gris, telle que le modèle la reçoit avant le nettoyage du quadrillage (JPEG)
+    static func image(_ id: String) -> Data? {
+        lock.lock(); let kept = strips[id]; lock.unlock()
+        guard let s = kept else { return nil }
+        var px = s.d
+        let out = NSMutableData()
+        guard let cg = px.withUnsafeMutableBytes({ CGContext(data: $0.baseAddress, width: s.w, height: 128, bitsPerComponent: 8, bytesPerRow: s.w,
+                                                              space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)?.makeImage() }),
+              let to = CGImageDestinationCreateWithData(out, "public.jpeg" as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(to, cg, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
+        return CGImageDestinationFinalize(to) ? out as Data : nil
     }
 
     // MARK: Pixels
@@ -171,7 +196,8 @@ enum HandModel {
 
     // MARK: Ligne redressée
 
-    struct Strip { var w: Int; var d: [Float] }   // 128 de haut
+    struct Strip { var w: Int; var d: [UInt8] }   // 128 de haut, 0 = noir
+    struct Ink { var w: Int; var d: [Float] }     // 128 de haut, 1 = encre
 
     private static func gauss(_ n: Int) -> [Double] {
         let s = 0.3 * (Double(n - 1) * 0.5 - 1) + 0.8, c = Double(n - 1) / 2
@@ -199,7 +225,7 @@ enum HandModel {
         func grad(_ v: [Double], _ i: Int) -> Double {
             i == 0 ? v[1] - v[0] : i == W - 1 ? v[W - 1] - v[W - 2] : (v[i + 1] - v[i - 1]) / 2
         }
-        var out = Strip(w: W, d: [Float](repeating: 0, count: W * H))
+        var out = Strip(w: W, d: [UInt8](repeating: 0, count: W * H))
         func cubic(_ t: Double) -> (Double, Double, Double, Double) {   // mêmes coefficients qu'OpenCV
             let A = -0.75, a = ((A * (t + 1) - 5 * A) * (t + 1) + 8 * A) * (t + 1) - 4 * A
             let c = ((A + 2) * t - (A + 3)) * t * t + 1, u = 1 - t, e = ((A + 2) * u - (A + 3)) * u * u + 1
@@ -221,7 +247,7 @@ enum HandModel {
                         let v = cy.0 * row(y0 - 1) + cy.1 * row(y0) + cy.2 * row(y0 + 1) + cy.3 * row(y0 + 2)
                         low = min(low, min(255, max(0, v.rounded())))
                     }
-                    out.d[j * W + i] = Float(low)
+                    out.d[j * W + i] = UInt8(low)
                 }
             }
         }
@@ -229,8 +255,8 @@ enum HandModel {
     }
 
     /// 0 = papier, 1 = encre ; le quadrillage, plus pâle que l'encre, disparaît
-    static func gray(_ s: Strip) -> Strip {
-        let W = s.w, H = 128
+    static func gray(_ s: Strip) -> Ink {
+        let W = s.w, H = 128, src = s.d.map(Float.init)
         // Papier autour de chaque point : maximum sur 25 × 25, puis flou de 51
         func maxRow(_ v: [Float]) -> [Float] {
             v.indices.map { i in v[max(0, i - 12)...min(v.count - 1, i + 12)].max()! }
@@ -254,13 +280,13 @@ enum HandModel {
             for i in 0..<W { let c = g((0..<H).map { a[$0 * W + i] }); for j in 0..<H { o[j * W + i] = c[j] } }
             return o
         }
-        let bg = cols(rows(cols(rows(s.d, maxRow), maxRow), blur), blur)
-        var d = zip(s.d, bg).map { min(1, max(0, 1 - $0 / max($1, 1))) }
+        let bg = cols(rows(cols(rows(src, maxRow), maxRow), blur), blur)
+        var d = zip(src, bg).map { min(1, max(0, 1 - $0 / max($1, 1))) }
         let sorted = d.sorted(), at = 0.985 * Double(d.count - 1), i = Int(at)
         let p = Double(sorted[i]) + (at - Double(i)) * Double(sorted[min(i + 1, d.count - 1)] - sorted[i])
         let top = Float(max(p, 0.15))
         for j in d.indices { d[j] = min(1, max(0, (d[j] / top - 0.38) / 0.5)) }
-        return Strip(w: W, d: d)
+        return Ink(w: W, d: d)
     }
 
     // MARK: Lecture
@@ -268,7 +294,7 @@ enum HandModel {
     static let symbols: [Character?] = [nil] + Array("!\"%'(),-./0123456789:;=?ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz{}¤°²ÀÉàâçèéêëîôùûœ€") + [nil] + Array(" +×«»…[]ÈÊÂÎÇ<>→√")
     private static let width = 2304
 
-    static func probabilities(_ s: Strip) -> ([Float], Int)? {
+    static func probabilities(_ s: Ink) -> ([Float], Int)? {
         guard let x = try? MLMultiArray(shape: [1, 1, 128, NSNumber(value: width)], dataType: .float32) else { return nil }
         let q = x.dataPointer.assumingMemoryBound(to: Float.self), W = min(s.w, width)
         for j in 0..<128 { for i in 0..<width {
