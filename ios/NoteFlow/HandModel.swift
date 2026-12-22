@@ -75,6 +75,7 @@ enum HandModel {
             guard ok else { return nil }
             d = buf
         }
+        init(rgba: [UInt8], w: Int, h: Int) { d = rgba; self.w = w; self.h = h }
         var image: CGImage? {
             var c = d
             return c.withUnsafeMutableBytes {
@@ -155,8 +156,8 @@ enum HandModel {
             L = L.indices.filter { $0 != i && $0 != j }.map { L[$0] } + [n]
         }
         func mid(_ b: [CGPoint]) -> Double {
-            let x = b.map(\.x).reduce(0, +) / Double(b.count)
-            return interp(x, b.map(\.x), b.map(\.y))
+            let xs = b.map { Double($0.x) }, ys = b.map { Double($0.y) }
+            return interp(xs.reduce(0, +) / Double(b.count), xs, ys)
         }
         return L.map { ($0, mid($0)) }.sorted { $0.1 < $1.1 }.map(\.0)
     }
