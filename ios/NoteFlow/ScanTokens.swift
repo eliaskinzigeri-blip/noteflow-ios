@@ -205,6 +205,24 @@ extension HandwritingReader {
         page.schemas = found.filter { s in !frames.contains { $0.contains(CGPoint(x: s.midX, y: s.midY)) } }
             .map { schemaJSON($0, lines: lines, inside: all) }
         page.structure = ScanStructure.analyze(result.tokens)
+        // Fiche à documents : l'exercice, ce sont les lignes HORS des documents (questions, réponses, corrections), dans
+        // l'ordre de lecture, avec leur couleur d'encre. Le texte des documents part à part (documents[].text).
+        if !frames.isEmpty {
+            let ink = Ink(cg)
+            let outside = all.filter { line in
+                let r = topDown(line.box)
+                return !frames.contains { $0.contains(CGPoint(x: r.midX, y: r.midY)) }
+            }
+            let exo: [[String: Any]] = outside.compactMap { line in
+                let t = typography(line.text).trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !t.isEmpty else { return nil }
+                return ["t": String(t.prefix(600)), "ink": ink?.sample(line.box).0 ?? "bleu"]
+            }
+            if exo.count >= 2 {
+                page.structure.kind = "exercice"
+                page.structure.exercises = [["lines": Array(exo.prefix(80)), "sheet": true]]
+            }
+        }
         return page
     }
 
