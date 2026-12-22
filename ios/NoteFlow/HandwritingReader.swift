@@ -306,12 +306,14 @@ extension HandwritingReader {
         let lines = HandModel.read(cg), here = HandModel.sureness(lines)
         func stay() -> (CGImage, Int) { HandModel.keep(cg, lines); return (cg, 0) }
         if here >= 0.88 { return stay() }     // à l'envers, le modèle monte jusqu'à 0,82 (mesuré sur ses pages)
+        // Page imprimée déjà droite (fiche, manuel) : assez de vrais mots lus à l'endroit, inutile d'essayer les autres sens
+        let base = here < 0.8 ? words(cg) : 0
+        if base >= 80 { return stay() }
         let others = [90, 180, 270].compactMap { d in rotated(cg, d).map { (image: $0, turn: d) } }
         let hand = others.map { HandModel.sureness($0.image) }
         if let i = hand.indices.max(by: { hand[$0] < hand[$1] }), hand[i] >= 0.8, hand[i] > here + 0.06 { return others[i] }
         if here >= 0.8 { return stay() }
         // Page imprimée, ou presque sans écriture : Vision compte les vrais mots lus à l'endroit dans chaque sens
-        let base = words(cg)
         let printed = others.map { words($0.image) }
         if let i = printed.indices.max(by: { printed[$0] < printed[$1] }), printed[i] >= 20, Double(printed[i]) > 1.5 * Double(base) { return others[i] }
         return stay()
