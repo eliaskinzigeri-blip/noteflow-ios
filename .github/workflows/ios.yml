@@ -38,6 +38,7 @@ jobs:
           cp ios/NoteFlow/LexiqueScan.txt "$RUNNER_TEMP/"
           xcrun --sdk macosx swiftc -swift-version 5 ios/NoteFlow/{HandwritingReader,ScanTokens,ScanVocabulary,SchemaDetector,ScanStructure,ScanDocuments}.swift scripts/test-lecture.swift -o "$RUNNER_TEMP/test-lecture"
           "$RUNNER_TEMP/test-lecture"
+          xcrun swift scripts/mesure-vision.swift --demo
 
       - name: Activer l’aperçu isolé
         if: github.ref == 'refs/heads/codex/vision-lecture-locale-etape-0'
