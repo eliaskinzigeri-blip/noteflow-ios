@@ -18,6 +18,14 @@ func printedPage() -> CGImage {
     return c.makeImage()!
 }
 
+
+/// Compilé en -O, « precondition » s'arrête sans rien dire : celle-ci écrit la ligne et le message dans le journal.
+func precondition(_ ok: @autoclosure () -> Bool, _ message: @autoclosure () -> String = "", line: Int = #line) {
+    if ok() { return }
+    print("error: test-lecture.swift:\(line) : \(message())")
+    exit(1)
+}
+
 @main
 struct LectureTests {
     static func main() throws {
