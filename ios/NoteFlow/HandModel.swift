@@ -331,7 +331,7 @@ enum HandModel {
 
     // MARK: Lecture
 
-    static let symbols: [Character?] = [nil] + Array("!\"%'(),-./0123456789:;=?ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz{}¤°²ÀÉàâçèéêëîôùûœ€") + [nil] + Array(" +×«»…[]ÈÊÂÎÇ<>→√")
+    static let symbols: [Character?] = [nil] + Array("!\"%'(),-./0123456789:;=?ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz{}¤°²ÀÉàâçèéêëîôùûœ€") + [nil] + Array(" +×«»…[]ÈÊÂÎÇ<>→√*")
     private static let width = 2304
 
     static func probabilities(_ s: Ink) -> ([Float], Int)? {
@@ -376,7 +376,7 @@ final class French {
     private let bytes = HandModel.symbols.map { $0.map { Array(String($0).utf8) } ?? [] }
     private let low = HandModel.symbols.map { $0.map { String($0).lowercased() } ?? "" }
     private let letter = HandModel.symbols.map { $0?.isLetter ?? false }
-    private let space = UInt8(99), blank: Float = -1e9
+    private let space = UInt8(99), star = UInt8(116), blank: Float = -1e9
     private let ends = Set(HandModel.symbols.indices.filter { HandModel.symbols[$0].map { " ,.;:!?)'»-".contains($0) } ?? false }.map(UInt8.init))
 
     init?(url: URL? = Bundle.main.url(forResource: "Francais", withExtension: "bin")) {
@@ -417,7 +417,9 @@ final class French {
     }
 
     /// Log P de la lettre `c` après les lettres `ctx`
-    private func char(_ ctx: [UInt8], _ c: UInt8, _ cache: inout [UInt64: Float]) -> Float {
+    private func char(_ context: [UInt8], _ c: UInt8, _ cache: inout [UInt64: Float]) -> Float {
+        if c == star { return -4 }           // astérisque de définition : absent des textes, jugé sur l'image
+        let ctx = context.filter { $0 != star }
         let key = (ctx + [c]).reduce(UInt64(1)) { $0 << 7 | UInt64($1) }
         if let v = cache[key] { return v }
         var pen: Float = 0, r: Float = 0, k = min(5, ctx.count)
@@ -431,7 +433,7 @@ final class French {
     }
 
     /// Recherche en faisceau : lettres vues par le modèle + vraisemblance en français
-    func decode(_ p: [Float], _ steps: Int, a: Float = 0.3, b: Float = 0.5, g: Float = 0.5, beam: Int = 10, cut: Float = -7) -> (String, Set<Int>) {
+    func decode(_ p: [Float], _ steps: Int, a: Float = 0.45, b: Float = 0.7, g: Float = 0.5, beam: Int = 10, cut: Float = -7) -> (String, Set<Int>) {
         struct Node { let up: Int; let c: UInt8; let score: Float; let n: Int }
         struct Hyp { let node: Int; var pb: Float; var pn: Float }
         var nodes = [Node(up: -1, c: 0, score: 0, n: 0)], kids = [Int: Int](), cache = [UInt64: Float]()
@@ -578,7 +580,7 @@ final class French {
     func choose(_ texts: [String], _ p: [Float], _ steps: Int, _ cache: inout [UInt64: Float]) -> (String, Set<Int>) {
         guard let first = texts.first else { return ("", []) }
         guard !book.known.isEmpty, let chains, steps > 1 else { return (first, []) }
-        let n = HandModel.symbols.count, none: Float = -1e9, lam: Float = 0.8
+        let n = HandModel.symbols.count, none: Float = -1e9, lam: Float = 0.5
         var close = [String: [String]](), odds = [[String?]: Float]()
         func add(_ x: Float, _ y: Float) -> Float { let m = max(x, y), d = min(x, y) - m; return d < -30 ? m : m + log1p(exp(d)) }
         func odd(_ a: String?, _ b: String?, _ w: String) -> Float {
@@ -654,7 +656,7 @@ final class French {
                         lattice = full(ids)
                     }
                     let L = lattice!, base = lam * french(word)
-                    var top: Float = sure ? 1.5 : -6, best: [Character]?
+                    var top: Float = sure ? 3 : -4, best: [Character]?
                     for w in list where w != word {
                         var s = lam * french(w) - base
                         if s + 3 < top { continue }
@@ -694,7 +696,7 @@ final class French {
             let q = [nil, nil] + French.tokens(line[...]).map(Optional.init)
             var s = whole(ids) + 0.5 * Float(line.count) + 1.5 * lam * Float(q.count - 2)
             s += lam * (2..<max(2, q.count)).reduce(Float(0)) { $0 + odd(q[$1 - 2], q[$1 - 1], q[$1]!) }
-            for j in ids.indices { s += 0.3 * char(([Int(space)] + ids[..<j]).suffix(5).map(UInt8.init), UInt8(ids[j]), &cache) }
+            for j in ids.indices { s += 0.15 * char(([Int(space)] + ids[..<j]).suffix(5).map(UInt8.init), UInt8(ids[j]), &cache) }
             if s > best?.score ?? -.infinity { best = (s, line, changed) }
         }
         guard let best else { return (first, []) }
