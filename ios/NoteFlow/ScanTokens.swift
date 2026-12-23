@@ -220,8 +220,22 @@ extension HandwritingReader {
         let small = more() ? smaller(cg, orientation: .up) : []
         let all = thisPage(combine(order(splitTall(choose(merge(base, small), small), using: small)), hand))
         // Schémas : les étiquettes du dessin (A, B, L₁…) ne font pas partie du texte de la leçon
-        let found = SchemaDetector.detect(cg, text: written(read, all, width: cg.width, height: cg.height))
-        let lines = all.filter { line in !found.contains { isLabel(topDown(line.box), of: $0) } }
+        let mini = SchemaDetector.small(cg)
+        var found = mini.map { SchemaDetector.detect($0, text: written(read, all, width: cg.width, height: cg.height)) } ?? []
+        var notes = [[SchemaLabels.Label]](repeating: [], count: found.count)
+        if !found.isEmpty, let mini, let px = HandModel.Pixels(cg), let french = HandModel.french {
+            french.load()
+            notes = SchemaLabels.find(found, small: mini, page: .init(width: px.w, height: px.h, rgba: px.d),
+                                      known: all.map { SchemaLabels.Known(text: $0.text, sure: $0.sure ?? 0.85, box: topDown($0.box)) },
+                                      word: { french.isWord($0) }, read: { HandModel.labels($0, page: cg) })
+            // Le cadre s'agrandit jusqu'à la fin de ses annotations
+            for i in found.indices { for n in notes[i] { found[i] = found[i].union(n.box) } }
+        }
+        let outside = all.map { topDown($0.box) }.filter { r in !found.contains { isLabel(r, of: $0) } }
+        let lines = all.filter { line in
+            let r = topDown(line.box)
+            return !found.contains { isLabel(r, of: $0) } || SchemaLabels.isTail(r, after: outside)
+        }
         let dense = lines.reduce(0) { $0 + $1.text.count } > 800
         let extra = dense && more() ? detail(cg) : []
         let alternatives = original + full + clean + small + contrast + extra
@@ -237,8 +251,8 @@ extension HandwritingReader {
             guard let b = d["box"] as? [Double], b.count == 4 else { return nil }
             return CGRect(x: b[0], y: b[1], width: b[2], height: b[3])
         }
-        page.schemas = found.filter { s in !frames.contains { $0.contains(CGPoint(x: s.midX, y: s.midY)) } }
-            .map { schemaJSON($0, lines: lines, inside: all) }
+        page.schemas = zip(found, notes).filter { pair in !frames.contains { $0.contains(CGPoint(x: pair.0.midX, y: pair.0.midY)) } }
+            .map { schemaJSON($0.0, lines: lines, labels: $0.1) }
         page.structure = ScanStructure.analyze(result.tokens)
         // Fiche à documents : l'exercice, ce sont les lignes HORS des documents (questions, réponses, corrections), dans
         // l'ordre de lecture, avec leur couleur d'encre. Le texte des documents part à part (documents[].text).
@@ -325,9 +339,9 @@ extension HandwritingReader {
     static func topDown(_ r: CGRect) -> CGRect { CGRect(x: r.minX, y: 1 - r.maxY, width: r.width, height: r.height) }
 
     /// Un schéma pour le site : son titre est la légende juste en dessous, sinon la ligne juste au-dessus (« Dans le circuit suivant, … »), sinon « Schéma » ;
-    /// ses étiquettes (A, B, L₁, « lampe »…) sont les lignes lues à l'intérieur, avec leur cadre sur la page (origine en haut
+    /// ses étiquettes (A, B, L₁, « lampe »…) viennent de SchemaLabels, avec leur cadre sur la page (origine en haut
     /// à gauche) : le site les place sur le schéma découpé, sans demander à une IA de les retrouver.
-    static func schemaJSON(_ s: CGRect, lines: [Line], inside all: [Line] = []) -> [String: Any] {
+    static func schemaJSON(_ s: CGRect, lines: [Line], labels found: [SchemaLabels.Label] = []) -> [String: Any] {
         let above = lines.filter {
             let r = topDown($0.box)
             return r.maxY <= s.minY + 0.01 && s.minY - r.maxY < 0.12 && r.maxX > s.minX - 0.15 && r.minX < s.maxX + 0.15
@@ -340,10 +354,9 @@ extension HandwritingReader {
         }.min { topDown($0.box).minY < topDown($1.box).minY }
         let title = (below ?? above).map { typography($0.text).trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
         let round3 = { (v: CGFloat) -> Double in (Double(v) * 1000).rounded() / 1000 }
-        let labels: [[String: Any]] = all.compactMap { line in
-            let r = topDown(line.box)
-            let text = typography(line.text).trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !text.isEmpty, isLabel(r, of: s) else { return nil }
+        let labels: [[String: Any]] = found.compactMap { l in
+            let text = typography(l.text).trimmingCharacters(in: .whitespacesAndNewlines), r = l.box
+            guard !text.isEmpty else { return nil }
             return ["text": String(text.prefix(60)), "box": [round3(r.minX), round3(r.minY), round3(r.width), round3(r.height)]]
         }
         return ["title": String((title.isEmpty ? "Schéma" : title).prefix(120)),

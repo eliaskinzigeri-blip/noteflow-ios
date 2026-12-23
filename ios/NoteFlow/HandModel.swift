@@ -98,6 +98,52 @@ enum HandModel {
         }
     }
 
+    /// Annotations d'un schéma, déjà isolées par SchemaLabels : même lecture que les lignes de la page, plus la meilleure
+    /// étiquette courte (A, B, L1…), que le français ne peut pas départager.
+    static func labels(_ patches: [SchemaLabels.Patch], page: CGImage) -> [SchemaLabels.Reading?] {
+        guard available, let french else { return patches.map { _ in nil } }
+        let f = Double(min(page.width, page.height)) / 1512
+        var out = [SchemaLabels.Reading?](repeating: nil, count: patches.count)
+        let safe = NSLock()
+        DispatchQueue.concurrentPerform(iterations: patches.count) { i in
+            let q = patches[i]
+            let s = gray(strip(Pixels(w: q.width, h: q.height, d: q.rgba), q.base, up: 42 * f, down: 22 * f))
+            guard let (p, steps) = probabilities(s) else { return }
+            let sure = confidence(p, steps)
+            let text = sure > 0.5 ? french.decode(p, steps).0 : ""
+            var best = [(String, Double)]()
+            if s.w < 330 {
+                best = SchemaLabels.shorts.map { ($0, likelihood($0, p, steps)) }.sorted { $0.1 > $1.1 }
+            }
+            let one = best.count > 1 ? SchemaLabels.Reading(text: text, sure: sure, short: best[0].0, score: best[0].1, lead: best[0].1 - best[1].1)
+                : SchemaLabels.Reading(text: text, sure: sure, short: "", score: -99, lead: 0)
+            safe.lock(); out[i] = one; safe.unlock()
+        }
+        return out
+    }
+
+    /// Log-probabilité exacte d'un texte court (tous les alignements)
+    static func likelihood(_ text: String, _ p: [Float], _ steps: Int) -> Double {
+        let n = symbols.count
+        var e = [0]
+        for c in text { guard let k = symbols.firstIndex(of: c) else { return -99 }; e += [k, 0] }
+        guard steps > 0, e.count > 1 else { return -99 }
+        func add(_ a: Double, _ b: Double) -> Double { let m = max(a, b); return m < -1e8 ? m : m + log1p(exp(min(a, b) - m)) }
+        var a = [Double](repeating: -1e9, count: e.count)
+        a[0] = Double(p[0]); a[1] = Double(p[e[1]])
+        for t in 1..<max(1, steps) {
+            var b = a
+            for j in e.indices {
+                var v = a[j]
+                if j > 0 { v = add(v, a[j - 1]) }
+                if j > 1, e[j] != 0, e[j] != e[j - 2] { v = add(v, a[j - 2]) }
+                b[j] = v + Double(p[t * n + e[j]])
+            }
+            a = b
+        }
+        return add(a[e.count - 1], a[e.count - 2])
+    }
+
     // MARK: Images des lignes lues (en mémoire seulement, les 300 dernières)
 
     private static var strips = [String: Strip](), recent = [String](), lock = NSLock()
@@ -124,6 +170,7 @@ enum HandModel {
     struct Pixels {
         let w: Int, h: Int
         var d: [UInt8]                        // RGBA
+        init(w: Int, h: Int, d: [UInt8]) { self.w = w; self.h = h; self.d = d }
         init?(_ cg: CGImage, width: Int? = nil, height: Int? = nil, canvas: (Int, Int)? = nil) {
             let iw = width ?? cg.width, ih = height ?? cg.height
             w = canvas?.0 ?? iw; h = canvas?.1 ?? ih
@@ -501,6 +548,7 @@ final class French {
         }
         return (known, sizes)
     }()
+    func isWord(_ w: String) -> Bool { book.known.contains(w) || book.known.contains(w.replacingOccurrences(of: "oe", with: "œ")) }
     func load() { _ = book; _ = chains }                  // une fois, avant de lire les lignes en parallèle
 
     static func plain(_ w: String) -> [UInt8] {

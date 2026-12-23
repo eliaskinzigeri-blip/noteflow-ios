@@ -105,9 +105,21 @@ struct LectureTests {
         // Étiquettes du schéma : les lignes lues dans son cadre (cadres Vision, origine en bas à gauche), pas celles du dehors
         let label = HandwritingReader.Line(text: "L1", box: CGRect(x: 0.4, y: 0.3, width: 0.05, height: 0.03), candidate: nil)
         let outside = HandwritingReader.Line(text: "Dans le circuit suivant", box: CGRect(x: 0.1, y: 0.8, width: 0.6, height: 0.03), candidate: nil)
-        let sj = HandwritingReader.schemaJSON(CGRect(x: 0.3, y: 0.55, width: 0.4, height: 0.25), lines: [outside], inside: [label, outside])
+        let sj = HandwritingReader.schemaJSON(CGRect(x: 0.3, y: 0.55, width: 0.4, height: 0.25), lines: [outside],
+                                                 labels: [.init(text: label.text, box: HandwritingReader.topDown(label.box))])
         let labels = sj["labels"] as! [[String: Any]]
         precondition(labels.count == 1 && labels[0]["text"] as? String == "L₁", "étiquettes : \(labels)")
+        // Annotations : deux lignes n'en font qu'une, une flèche n'est pas un tiret, A et B restent séparés
+        let frame = CGRect(x: 0.2, y: 0.1, width: 0.6, height: 0.5)
+        let two = SchemaLabels.stacked([.init(text: "cheminée", box: CGRect(x: 0.6, y: 0.3, width: 0.08, height: 0.02)),
+                                        .init(text: "magmatique", box: CGRect(x: 0.61, y: 0.322, width: 0.09, height: 0.02)),
+                                        .init(text: "volcan", box: CGRect(x: 0.3, y: 0.3, width: 0.05, height: 0.02))], next: [], frame: frame).map(\.text)
+        precondition(Set(two) == ["cheminée magmatique", "volcan"], "annotation sur deux lignes : \(two)")
+        precondition(SchemaLabels.clean("-- chambre magmatique (= réservoir)") == "chambre magmatique (= réservoir)" && SchemaLabels.clean("(coulée de lave") == "coulée de lave", "flèches")
+        let short = { (t: String, score: Double, lead: Double) in (SchemaLabels.Label(text: t, box: .zero), SchemaLabels.Reading(text: "", sure: 0, short: t, score: score, lead: lead)) }
+        precondition(SchemaLabels.letters([short("A", -0.1, 6), short("B", -0.9, 7), short("L1", -3.6, 5), short("L3", -0.8, 3.3)]).map(\.text) == ["A", "B", "L₁", "L₂"], "lettres")
+        precondition(SchemaLabels.letters([short("V", -0.1, 3.1)]).isEmpty, "une pointe de flèche n'est pas un V")
+        precondition(SchemaLabels.trust("Alourocheno", 0.81) { _ in false } <= 0 && SchemaLabels.trust("nuée ardente", 0.95) { _ in true } > 0, "lecture douteuse")
         let caption = HandwritingReader.Line(text: "Edifice volcanique de type explosif", box: CGRect(x: 0.38, y: 0.17, width: 0.24, height: 0.02), candidate: nil)
         precondition(HandwritingReader.schemaJSON(CGRect(x: 0.3, y: 0.55, width: 0.4, height: 0.25), lines: [outside, caption])["title"] as? String == "Edifice volcanique de type explosif", "légende")
         // Documents d'une fiche d'exercices (mise en page de la fiche d'EMC : trois docs en haut, Doc 4 en bas à gauche, Q4 à côté)

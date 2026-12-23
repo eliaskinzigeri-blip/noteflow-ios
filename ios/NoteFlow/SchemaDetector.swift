@@ -18,11 +18,12 @@ enum SchemaDetector {
     struct Text { let base: [CGPoint]; let letters: Int; let sure: Double }
     struct Box: Equatable { var x0: Int; var y0: Int; var x1: Int; var y1: Int }  // x1, y1 exclus
 
-    /// Cadres des schémas, entre 0 et 1, origine en haut à gauche.
-    static func detect(_ image: CGImage, text: [Text] = []) -> [CGRect] {
+    /// La page à la taille de travail (RGBA, ligne 0 en haut)
+    struct Small { let rgba: [UInt8]; let width: Int; let height: Int }
+    static func small(_ image: CGImage) -> Small? {
         let scale = min(1.0, Double(side) / Double(max(image.width, image.height)))
         let W = max(1, Int((Double(image.width) * scale).rounded())), H = max(1, Int((Double(image.height) * scale).rounded()))
-        guard W >= 200, H >= 200 else { return [] }
+        guard W >= 200, H >= 200 else { return nil }
         var rgba = [UInt8](repeating: 0, count: W * H * 4)
         let drawn: Bool = rgba.withUnsafeMutableBytes { raw in
             guard let ctx = CGContext(data: raw.baseAddress, width: W, height: H, bitsPerComponent: 8, bytesPerRow: W * 4,
@@ -33,11 +34,29 @@ enum SchemaDetector {
             ctx.draw(image, in: CGRect(x: 0, y: 0, width: W, height: H))
             return true
         }
-        guard drawn else { return [] }
-        return detect(rgba: rgba, width: W, height: H, text: text).map {
-            CGRect(x: Double($0.x0) / Double(W), y: Double($0.y0) / Double(H),
-                   width: Double($0.x1 - $0.x0) / Double(W), height: Double($0.y1 - $0.y0) / Double(H))
+        return drawn ? Small(rgba: rgba, width: W, height: H) : nil
+    }
+
+    /// Cadres des schémas, entre 0 et 1, origine en haut à gauche.
+    static func detect(_ image: CGImage, text: [Text] = []) -> [CGRect] { small(image).map { detect($0, text: text) } ?? [] }
+    static func detect(_ p: Small, text: [Text]) -> [CGRect] {
+        let W = Double(p.width), H = Double(p.height)
+        return detect(rgba: p.rgba, width: p.width, height: p.height, text: text).map {
+            CGRect(x: Double($0.x0) / W, y: Double($0.y0) / H, width: Double($0.x1 - $0.x0) / W, height: Double($0.y1 - $0.y0) / H)
         }
+    }
+
+    /// Contraste de chaque pixel avec le papier autour, en part de sa luminosité, et seuil de l'encre (au-dessus du quadrillage)
+    static func contrast(_ rgba: [UInt8], _ W: Int, _ H: Int) -> (c: [Float], ink: Float) {
+        let n = W * H, S = min(W, H), rad = max(10, S / 50)
+        var light = [Int32](repeating: 0, count: n), c = [Float](repeating: 0, count: n)
+        for i in 0..<n { light[i] = Int32(max(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2])) }
+        let sum = boxSum(light, W, H, rad), cnt = boxSum([Int32](repeating: 1, count: n), W, H, rad)
+        for i in 0..<n {
+            let paper = Float(sum[i]) / Float(cnt[i])
+            c[i] = (paper - Float(min(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]))) / max(paper, 60) * 200
+        }
+        return (c, Float(max(40, min(95, gridContrast(c, W, H, S) * 1.3))))
     }
 
     /// Même calcul sur des pixels RGBA (ligne 0 en haut) : séparé pour les tests.
@@ -53,16 +72,8 @@ enum SchemaDetector {
         }
         let ones = [Int32](repeating: 1, count: n)
 
-        // 1. Contraste avec le papier autour, en part de sa luminosité
-        let rad = max(10, S / 50)
-        let sum = boxSum(light, W, H, rad), cnt = boxSum(ones, W, H, rad)
-        var c = [Float](repeating: 0, count: n)
-        for i in 0..<n {
-            let paper = Float(sum[i]) / Float(cnt[i])
-            c[i] = (paper - Float(dark[i])) / max(paper, 60) * 200
-        }
-        let grid = gridContrast(c, W, H, S)
-        let T = Float(max(40, min(95, grid * 1.3)))
+        // 1. Contraste avec le papier autour
+        let (c, T) = contrast(rgba, W, H)
 
         // Papier : clair pour l'endroit, peu coloré (ni peau, ni table, ni couverture)
         var white = 200.0
