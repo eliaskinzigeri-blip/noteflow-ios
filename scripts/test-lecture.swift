@@ -291,6 +291,7 @@ struct LectureTests {
         let expected = (try JSONSerialization.jsonObject(with: Data(contentsOf: folder.appendingPathComponent("page-test.json"))) as! [[String: Any]])
             .filter { ($0["c"] as! Double) >= 0.85 }   // seules les lignes sûres comptent, comme dans l'app
         // Relecture de la page : le sens de la phrase départage des mots que l'image confond
+        print("  espacement d'un tableau [1, 24, 8] :", (try? MLMultiArray(shape: [1, 24, 8], dataType: .int32))?.strides ?? [])
         for (name, units) in [("toutes les puces", MLComputeUnits.all), ("processeur et carte graphique", .cpuAndGPU), ("processeur seul", .cpuOnly)] {
             print("  relecture, \(name) : \(Relecture.load(units).map(Relecture.witness) ?? []) au lieu de \(Relecture.probe.scores)")
         }

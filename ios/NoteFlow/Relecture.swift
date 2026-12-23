@@ -167,7 +167,7 @@ enum Relecture {
             // La puce la plus rapide qui calcule juste (le 16 bits de certaines déforme les probabilités)
             for units in [MLComputeUnits.all, .cpuAndGPU, .cpuOnly] {
                 guard let m = load(units), let off = error(m) else { continue }
-                if off < 0.4 { model = m; break }
+                if off < 0.8 { model = m; break }
             }
             ready.signal()
         }
@@ -199,12 +199,13 @@ enum Relecture {
         return model != nil && !pieces.isEmpty
     }
     private static func ask(_ m: MLModel, _ w: Window) -> [Float]? {
+        // Une seule rangée par tableau : Core ML peut espacer les rangées en mémoire
         func array(_ v: [Int32], _ shape: [NSNumber]) -> MLMultiArray? {
             guard let a = try? MLMultiArray(shape: shape, dataType: .int32) else { return nil }
             for i in v.indices { a[i] = NSNumber(value: v[i]) }
             return a
         }
-        guard let ids = array(w.ids, [1, 128]), let mask = array(w.mask, [1, 128]), let place = array(w.place, [1, 24]), let piece = array(w.piece, [1, 24, 8]),
+        guard let ids = array(w.ids, [1, 128]), let mask = array(w.mask, [1, 128]), let place = array(w.place, [1, 24]), let piece = array(w.piece, [1, 192]),
               let x = try? MLDictionaryFeatureProvider(dictionary: ["ids": ids, "mask": mask, "place": place, "piece": piece]),
               let r = try? m.prediction(from: x), let a = r.featureValue(for: "logp")?.multiArrayValue, a.count == places * options else { return nil }
         return (0..<a.count).map { a[$0].floatValue }
