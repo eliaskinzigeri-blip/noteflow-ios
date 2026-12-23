@@ -292,7 +292,7 @@ struct LectureTests {
             .filter { ($0["c"] as! Double) >= 0.85 }   // seules les lignes sûres comptent, comme dans l'app
         // Relecture de la page : le sens de la phrase départage des mots que l'image confond
         for (name, units) in [("toutes les puces", MLComputeUnits.all), ("processeur et carte graphique", .cpuAndGPU), ("processeur seul", .cpuOnly)] {
-            print("  écart de la relecture, \(name) : \(Relecture.load(units).flatMap(Relecture.error) ?? -1)")
+            print("  relecture, \(name) : \(Relecture.load(units).map(Relecture.witness) ?? []) au lieu de \(Relecture.probe.scores)")
         }
         let t1 = ProcessInfo.processInfo.systemUptime
         precondition(Relecture.waits(120), "modèle de relecture absent")

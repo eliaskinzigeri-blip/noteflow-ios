@@ -178,9 +178,10 @@ enum Relecture {
         return try? MLModel(contentsOf: url, configuration: c)
     }
     /// Phrases témoins : plus grand écart avec les probabilités du modèle d'origine
-    static func error(_ m: MLModel) -> Float? {
-        guard let w = windows(probe.lines, probe.choices).first, let a = ask(m, w) else { return nil }
-        return zip(w.asks, probe.scores).map { q, s in abs(q.at.reduce(0) { $0 + a[$1] } - s) }.max()
+    static func error(_ m: MLModel) -> Float? { zip(witness(m), probe.scores).map { abs($0 - $1) }.max() }
+    static func witness(_ m: MLModel) -> [Float] {
+        guard let w = windows(probe.lines, probe.choices).first, let a = ask(m, w) else { return [] }
+        return w.asks.map { $0.at.reduce(0) { $0 + a[$1] } }
     }
     static let probe: (lines: [String], choices: [Choice], scores: [Float]) = {
         let t = [("Une tenure est une terre que le seigneur love aux paysans.", "seigneur ", "love", "loue"),
@@ -200,14 +201,13 @@ enum Relecture {
     private static func ask(_ m: MLModel, _ w: Window) -> [Float]? {
         func array(_ v: [Int32], _ shape: [NSNumber]) -> MLMultiArray? {
             guard let a = try? MLMultiArray(shape: shape, dataType: .int32) else { return nil }
-            let p = a.dataPointer.assumingMemoryBound(to: Int32.self)
-            for i in v.indices { p[i] = v[i] }
+            for i in v.indices { a[i] = NSNumber(value: v[i]) }
             return a
         }
         guard let ids = array(w.ids, [1, 128]), let mask = array(w.mask, [1, 128]), let place = array(w.place, [1, 24]), let piece = array(w.piece, [1, 24, 8]),
               let x = try? MLDictionaryFeatureProvider(dictionary: ["ids": ids, "mask": mask, "place": place, "piece": piece]),
               let r = try? m.prediction(from: x), let a = r.featureValue(for: "logp")?.multiArrayValue, a.count == places * options else { return nil }
-        return MLShapedArray<Float>(converting: a).scalars
+        return (0..<a.count).map { a[$0].floatValue }
     }
 
     /// Page relue, en `budget` secondes au plus : les mots restés sans réponse gardent leur première lecture
