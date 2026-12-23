@@ -29,7 +29,7 @@ enum HandModel {
     static var available: Bool { liner != nil && reader != nil && french != nil }
 
     /// Lignes lues en même temps sur plusieurs cœurs, rendues dans l'ordre de la page
-    private static func parallel<T>(_ items: [[CGPoint]], _ work: ([CGPoint]) -> T?) -> [T] {
+    private static func parallel<S, T>(_ items: [S], _ work: (S) -> T?) -> [T] {
         var out = [T?](repeating: nil, count: items.count)
         let safe = NSLock()
         DispatchQueue.concurrentPerform(iterations: items.count) { i in
@@ -68,14 +68,21 @@ enum HandModel {
     static func read(_ cg: CGImage) -> [Line] {
         if let done = kept(cg) { return done }
         guard available, let px = Pixels(cg), let found = lines(px) else { return [] }
-        french!.load()
+        french!.load(); Relecture.warm()
         let f = Double(min(px.w, px.h)) / 1512
-        return parallel(found) { base in
-            let raw = strip(px, base, up: 42 * f, down: 22 * f), s = gray(raw)
-            guard let (p, steps) = probabilities(s) else { return nil }
-            let sure = confidence(p, steps)
+        struct Raw { let base: [CGPoint], strip: Strip, p: [Float], steps: Int, text: String, doubt: Set<Int> }
+        let first: [Raw] = parallel(found) { base in
+            let raw = strip(px, base, up: 42 * f, down: 22 * f)
+            guard let (p, steps) = probabilities(gray(raw)) else { return nil }
             let (text, doubt) = french!.decode(p, steps)
-            guard !text.isEmpty else { return nil }
+            return text.isEmpty ? nil : Raw(base: base, strip: raw, p: p, steps: steps, text: text, doubt: doubt)
+        }
+        // Puis toute la page est relue d'un coup : le sens des phrases départage les mots qui se ressemblent
+        let choices = parallel(Array(first.indices)) { french!.choices($0, first[$0].text, first[$0].p, first[$0].steps) }.flatMap { $0 }
+        let again = Relecture.fix(first.map(\.text), choices)
+        return first.indices.map { i in
+            let base = first[i].base, raw = first[i].strip, p = first[i].p, steps = first[i].steps
+            let text = again[i].text, doubt = first[i].doubt.union(again[i].changed), sure = confidence(p, steps)
             let xs = base.map { Double($0.x) }, ys = base.map { Double($0.y) }
             let r = CGRect(x: xs.min()!, y: ys.min()! - 26 * f, width: xs.max()! - xs.min()!, height: ys.max()! - ys.min()! + 34 * f)
             let W = Double(px.w), H = Double(px.h)
@@ -415,6 +422,60 @@ enum HandModel {
     }
 }
 
+/// Probabilité exacte d'une ligne d'après l'image, tous alignements confondus, et de ses variantes
+struct Paths {
+    let ids: [Int], p: [Float], steps: Int, all: Float
+    private let a: [Float], b: [Float]
+    private static let none: Float = -1e9
+    private static func add(_ x: Float, _ y: Float) -> Float { let m = max(x, y), d = min(x, y) - m; return d < -30 ? m : m + log1p(exp(d)) }
+
+    /// Chemins jusqu'à (a) et à partir de (b) chaque état : blanc, lettre, blanc, lettre… blanc
+    init(_ ids: [Int], _ p: [Float], _ steps: Int) {
+        let n = HandModel.symbols.count, S = 2 * ids.count + 1, y = (0..<S).map { $0 % 2 == 0 ? 0 : ids[$0 / 2] }, add = Paths.add
+        var a = [Float](repeating: Paths.none, count: steps * S), b = a
+        a[0] = p[0]; if S > 1 { a[1] = p[y[1]] }
+        b[steps * S - 1] = p[(steps - 1) * n]; if S > 1 { b[steps * S - 2] = p[(steps - 1) * n + y[S - 2]] }
+        for t in 1..<steps { for s in 0..<S {
+            var v = a[(t - 1) * S + s]
+            if s > 0 { v = add(v, a[(t - 1) * S + s - 1]) }
+            if s > 2, s % 2 == 1, y[s] != y[s - 2] { v = add(v, a[(t - 1) * S + s - 2]) }
+            a[t * S + s] = v + p[t * n + y[s]]
+        } }
+        for t in stride(from: steps - 2, through: 0, by: -1) { for s in 0..<S {
+            var v = b[(t + 1) * S + s]
+            if s + 1 < S { v = add(v, b[(t + 1) * S + s + 1]) }
+            if s + 2 < S, s % 2 == 1, y[s] != y[s + 2] { v = add(v, b[(t + 1) * S + s + 2]) }
+            b[t * S + s] = v + p[t * n + y[s]]
+        } }
+        self.ids = ids; self.p = p; self.steps = steps; self.a = a; self.b = b
+        all = S > 1 ? add(a[steps * S - 1], a[steps * S - 2]) : a[steps * S - 1]
+    }
+    /// Probabilité de la ligne si les lettres `from..<to` devenaient `w`
+    func score(_ from: Int, _ to: Int, _ w: [Int]) -> Float {
+        let n = HandModel.symbols.count, none = Paths.none, add = Paths.add
+        let S = 2 * ids.count + 1, m = 2 * w.count - 1, y = (0..<m).map { $0 % 2 == 0 ? w[$0 / 2] : 0 }
+        let last = from > 0 ? ids[from - 1] : -1, next = to < ids.count ? ids[to] : -1
+        var v = [Float](repeating: none, count: m), u = v, sum = none
+        v[0] = from == 0 ? p[y[0]] : none
+        for t in 1..<steps {
+            for s in 0..<m {
+                var x = v[s]
+                if s > 0 { x = add(x, v[s - 1]) }
+                if s > 1, s % 2 == 0, y[s] != y[s - 2] { x = add(x, v[s - 2]) }
+                if s == 0 {
+                    x = add(x, a[(t - 1) * S + 2 * from])
+                    if from > 0, last != y[0] { x = add(x, a[(t - 1) * S + 2 * from - 1]) }
+                }
+                u[s] = x + p[t * n + y[s]]
+            }
+            sum = add(sum, v[m - 1] + b[t * S + 2 * to])          // fin du mot, puis blanc
+            if next >= 0, next != y[m - 1] { sum = add(sum, v[m - 1] + b[t * S + 2 * to + 1]) }
+            swap(&u, &v)
+        }
+        return to == ids.count ? add(sum, v[m - 1]) : sum
+    }
+}
+
 /// Français : fréquence des suites de lettres, des mots et des paires de mots
 final class French {
     private struct Table { let keys: [UInt32], vals: [UInt8] }
@@ -636,53 +697,10 @@ final class French {
             let v = chain(a, b, w, chains); odds[[a, b, w]] = v; return v
         }
         func known(_ w: String) -> Bool { book.known.contains(w) || book.known.contains(w.replacingOccurrences(of: "oe", with: "œ")) }
-        // Chemins jusqu'à (a) et à partir de (b) chaque état : blanc, lettre, blanc, lettre… blanc
-        func full(_ ids: [Int]) -> (ids: [Int], a: [Float], b: [Float], all: Float) {
-            let S = 2 * ids.count + 1, y = (0..<S).map { $0 % 2 == 0 ? 0 : ids[$0 / 2] }
-            var a = [Float](repeating: none, count: steps * S), b = a
-            a[0] = p[0]; if S > 1 { a[1] = p[y[1]] }
-            b[steps * S - 1] = p[(steps - 1) * n]; if S > 1 { b[steps * S - 2] = p[(steps - 1) * n + y[S - 2]] }
-            for t in 1..<steps { for s in 0..<S {
-                var v = a[(t - 1) * S + s]
-                if s > 0 { v = add(v, a[(t - 1) * S + s - 1]) }
-                if s > 2, s % 2 == 1, y[s] != y[s - 2] { v = add(v, a[(t - 1) * S + s - 2]) }
-                a[t * S + s] = v + p[t * n + y[s]]
-            } }
-            for t in stride(from: steps - 2, through: 0, by: -1) { for s in 0..<S {
-                var v = b[(t + 1) * S + s]
-                if s + 1 < S { v = add(v, b[(t + 1) * S + s + 1]) }
-                if s + 2 < S, s % 2 == 1, y[s] != y[s + 2] { v = add(v, b[(t + 1) * S + s + 2]) }
-                b[t * S + s] = v + p[t * n + y[s]]
-            } }
-            return (ids, a, b, S > 1 ? add(a[steps * S - 1], a[steps * S - 2]) : a[steps * S - 1])
-        }
-        /// Probabilité de la ligne si les lettres `from..<to` devenaient `w`
-        func score(_ L: (ids: [Int], a: [Float], b: [Float], all: Float), _ from: Int, _ to: Int, _ w: [Int]) -> Float {
-            let S = 2 * L.ids.count + 1, m = 2 * w.count - 1, y = (0..<m).map { $0 % 2 == 0 ? w[$0 / 2] : 0 }
-            let last = from > 0 ? L.ids[from - 1] : -1, next = to < L.ids.count ? L.ids[to] : -1
-            var v = [Float](repeating: none, count: m), u = v, sum = none
-            v[0] = from == 0 ? p[y[0]] : none
-            for t in 1..<steps {
-                for s in 0..<m {
-                    var x = v[s]
-                    if s > 0 { x = add(x, v[s - 1]) }
-                    if s > 1, s % 2 == 0, y[s] != y[s - 2] { x = add(x, v[s - 2]) }
-                    if s == 0 {
-                        x = add(x, L.a[(t - 1) * S + 2 * from])
-                        if from > 0, last != y[0] { x = add(x, L.a[(t - 1) * S + 2 * from - 1]) }
-                    }
-                    u[s] = x + p[t * n + y[s]]
-                }
-                sum = add(sum, v[m - 1] + L.b[t * S + 2 * to])          // fin du mot, puis blanc
-                if next >= 0, next != y[m - 1] { sum = add(sum, v[m - 1] + L.b[t * S + 2 * to + 1]) }
-                swap(&u, &v)
-            }
-            return to == L.ids.count ? add(sum, v[m - 1]) : sum
-        }
         func fix(_ text: String) -> (line: [Character], changed: Set<Int>) {
             var line = Array(text), changed = Set<Int>()
             for _ in 0..<2 {
-                var at = 0, again = false, lattice: (ids: [Int], a: [Float], b: [Float], all: Float)?
+                var at = 0, again = false, lattice: Paths?
                 while at < line.count {
                     guard line[at].isLetter else { at += 1; continue }
                     var end = at; while end < line.count, line[end].isLetter { end += 1 }
@@ -701,7 +719,7 @@ final class French {
                     if lattice == nil {
                         let ids = line.compactMap { French.codes[$0] }
                         guard ids.count == line.count else { return (line, changed) }
-                        lattice = full(ids)
+                        lattice = Paths(ids, p, steps)
                     }
                     let L = lattice!, base = lam * french(word)
                     var top: Float = sure ? 3 : -4, best: [Character]?
@@ -710,7 +728,7 @@ final class French {
                         if s + 3 < top { continue }
                         let letters = upper ? Array(w.prefix(1).uppercased() + w.dropFirst()) : Array(w), ids = letters.compactMap { French.codes[$0] }
                         guard ids.count == letters.count else { continue }
-                        s += score(L, at, end, ids) - L.all
+                        s += L.score(at, end, ids) - L.all
                         if s > top { top = s; best = letters }
                     }
                     if let best {
@@ -755,5 +773,41 @@ final class French {
             rank += 1
         }
         return (String(best.line), doubt)
+    }
+
+    /// Mots de la ligne qui peuvent être un autre mot proche, d'après l'image : la relecture de la page tranchera
+    func choices(_ line: Int, _ text: String, _ p: [Float], _ steps: Int) -> [Relecture.Choice] {
+        let c = Array(text), ids = c.compactMap { French.codes[$0] }
+        guard let chains, !book.known.isEmpty, steps > 1, !c.isEmpty, ids.count == c.count else { return [] }
+        var out = [Relecture.Choice](), paths: Paths?, at = 0
+        while at < c.count {
+            guard c[at].isLetter else { at += 1; continue }
+            var end = at; while end < c.count, c[end].isLetter { end += 1 }
+            defer { at = end }
+            let part = c[at..<end], word = String(part).lowercased(), sure = isWord(word)
+            if part.count < 2 || part.allSatisfy(\.isUppercase) { continue }
+            let limit = min(part.count <= 4 ? 1 : part.count <= 8 ? 2 : 3, sure ? 2 : 3)
+            let head = French.tokens(c[..<at]).suffix(2).map(Optional.init), after = French.tokens(c[end...]).prefix(2).map(Optional.init)
+            func french(_ w: String) -> Float {
+                let q = [String?](repeating: nil, count: 2 - head.count) + head + [w] + after
+                return (2..<q.count).reduce(0) { $0 + (book.known.contains(q[$1]!) ? chain(q[$1 - 2], q[$1 - 1], q[$1]!, chains) : -17) }
+            }
+            let list = near(word, limit, sure ? 40 : 60).filter { $0 != word }
+            if list.isEmpty { continue }
+            let L = paths ?? Paths(ids, p, steps), base = french(word); paths = L
+            var found = [(word: String, image: Float, french: Float)]()
+            for w in list {
+                let letters = part.first!.isUppercase ? Array(w.prefix(1).uppercased() + w.dropFirst()) : Array(w), to = letters.compactMap { French.codes[$0] }
+                guard to.count == letters.count else { continue }
+                let f = french(w) - base
+                if 0.4 * f + 4 <= -9 { continue }
+                let g = L.score(at, end, to) - L.all
+                if g > (sure ? -9 : -12), g + 0.4 * f > -9 { found.append((String(letters), g, f)) }
+            }
+            if found.isEmpty { continue }
+            let best = found.sorted { $0.image + 0.4 * $0.french > $1.image + 0.4 * $1.french }.prefix(6)
+            out.append(Relecture.Choice(line: line, from: at, to: end, known: sure, words: [String(part)] + best.map(\.word), image: [0] + best.map(\.image), french: [0] + best.map(\.french)))
+        }
+        return out
     }
 }

@@ -32,6 +32,7 @@ final class DocScanner: NSObject, VNDocumentCameraViewControllerDelegate {
         let controller = VNDocumentCameraViewController()
         controller.delegate = self
         top.present(controller, animated: true)
+        Relecture.warm()                      // le modèle de français se charge pendant que la photo est prise
     }
 
     func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFinishWith scan: VNDocumentCameraScan) {
