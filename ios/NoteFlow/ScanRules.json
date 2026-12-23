@@ -1,13 +1,14 @@
 {
  "definition": [
-  "(?i)\\b(?:est|sont)\\s+(?:appel[eé]e?s?|nomm[eé]e?s?)\\s+(?:(?:un|une|des|le|la|les)\\s+|l['’])?[«\"“]?\\s*(?<terme>[\\p{L}0-9'’\\-]+(?:\\s+[\\p{L}0-9'’\\-]+){0,4}?)\\s*[»\"”]?(?=\\s*(?:[.,;:!?()]|\\b(?:qui|que|dont|car|parce|lorsque|quand|si|o[uù])\\b|$))",
-  "(?i)\\bon\\s+(?:appelle|nomme)\\s+(?:(?:un|une|le|la|les)\\s+|l['’])?[«\"“]?\\s*(?<terme>[\\p{L}0-9'’\\-]+(?:\\s+[\\p{L}0-9'’\\-]+){0,4}?)\\s*[»\"”]?(?=\\s+(?:un|une|des|le|la|les|l['’]|tout|toute|celui|celle|ce)\\b|\\s*[:,])",
-  "(?im)^\\s*(?:(?:un|une|le|la|les)\\s+|l['’])?(?<terme>(?!(?:exemple|remarque|introduction|conclusion|vocabulaire|d[eé]finition|mot[-\\s]?cl[eé]|lexique|correction|corrig[eé]|r[eé]sultats?|probl[eé]matique|activit[eé]|exercice|question|doc(?:ument)?|chap(?:itre)?|observation|interpr[eé]tation|hypoth[eè]se|protocole|mat[eé]riel|bilan|rappel|m[eé]thode|attention|note|objectif|r[eé]ponse|solution|th[eè]me|sujet|date)\\b)[\\p{L}][\\p{L}0-9'’\\-\\s]{1,50}?)\\s*:\\s+(?=(?!c['’]est\\b)[\\p{L}\\d].{6,})",
-  "(?im)^\\s*(?:(?:un|une|le|la|les)\\s+|l['’])?(?<terme>(?!(?:il|elle|ils|elles|on|ce|c['’]|cela|ceci|[cç]a|qui|que|dont|dans|pour|avec|sans|sur|sous|entre|une\\s+partie|le\\s+fait|figure|sch[eé]ma|doc(?:ument)?|question|r[eé]ponse|tableau|graphique)\\b)[\\p{L}][\\p{L}0-9'’\\-]*(?:\\s+(?!(?:est|sont|situ[eé]e?s?|qui|que|o[uù])\\b)[\\p{L}0-9'’\\-]+){0,3})\\s+est\\s+(?:un|une|le|la|l['’])\\s*(?=[\\p{L}\\d]+\\s+[\\p{L}\\d]+\\s+[\\p{L}\\d]+)",
-  "(?im)^\\s*[\\p{L}][^\\r\\n]{20,}?\\s+est\\s+(?:(?:un|une|le|la)\\s+|l['’])(?<terme>(?!(?:exemple|cas|fait|moment|probl[eè]me|solution|r[eé]ponse|chose)\\b)[\\p{L}][\\p{L}0-9'’\\-]*(?:\\s+[\\p{L}0-9'’\\-]+){0,2}?)(?=\\s*(?:[.;!?]|$))",
-  "(?i)(?:^|[:,;]\\s*)c['’]est\\s+(?:(?:un|une|le|la|les)\\s+|l['’])(?<terme>(?!(?:exemple|cas|fait|moment|jour|tout|rien|chose|pourquoi|vrai|faux)\\b)[\\p{L}][\\p{L}0-9'’\\-]*(?:\\s+[\\p{L}0-9'’\\-]+){0,3}?)(?=\\s*[.,;!?]|$)",
-  "(?im)^\\s*(?:(?:un|une|le|la|les)\\s+|l['’])?(?<terme>(?!(?:il|elle|ils|elles|on|ce|c['’]|cela|ceci|[cç]a|qui|figure|sch[eé]ma|doc(?:ument)?|question|r[eé]ponse|tableau|graphique)\\b)[\\p{L}][\\p{L}0-9'’\\-]*(?:\\s+[\\p{L}0-9'’\\-]+){0,3}?)\\s+(?:d[eé]signe|signifie)\\s+(?=[\\p{L}\\d].{6,})",
-  "(?im)^\\s*(?:(?:un|une|le|la|les)\\s+|l['’])?(?<terme>(?!(?:il|elle|ils|elles|on|ce|c['’]|cela|ceci|[cç]a|qui|figure|sch[eé]ma|doc(?:ument)?|question|r[eé]ponse|tableau|graphique)\\b)[\\p{L}][\\p{L}0-9'’\\-]*(?:\\s+[\\p{L}0-9'’\\-]+){0,3}?)\\s+correspond\\s+(?:[aà]|au|aux)\\s+(?=[\\p{L}\\d].{6,})"
+  "(?is)^\\s*(?:[-•–]\\s*)?(?:(?:une?|le|la|les|des)\\s+|l['’])?(?<terme>(?!(?:exemples?|remarques?|introduction|conclusion|vocabulaire|définitions?|mots?|lexique|corrections?|corrigé|résultats?|problématique|activité|exercices?|questions?|doc|document|chapitre|observations?|interprétation|hypothèses?|protocole|matériel|bilan|rappels?|méthode|attention|note|objectifs?|réponses?|solution|thème|sujet|date|consignes?|règles?|propriété|piège|compétences?|loi|partie|étape|donc|or|car|mais|ainsi|données?|calculs?|legende|légende|titre|auteur|nature|source|lesson|unit|vocabulary|homework)\\b)(?![a-z]{1,3}\\s?\\d+\\s*:)[^\\W\\d_][\\w'’\\-]*(?:\\s+[\\w'’\\-]+){0,4}?)\\s*(?:\\([^)]{1,40}\\))?\\s*:\\s+(?=[^\\W_]).{10,}$",
+  "(?i)^\\s*(?:(?:une?|le|la|les)\\s+|l['’])(?<terme>(?!(?:il|elle|ils|elles|on|ce|c['’]|cela|ceci|ça|qui|que|dont|dans|pour|avec|sans|sur|sous|entre|figure|schéma|doc|document|question|réponse|tableau|graphique|son|sa|ses|leur|notre|cette|cet|ces|chaque|tout|toute|en|au|aux|à|si|lorsque|quand)\\b)[^\\W\\d_][\\w'’\\-]*(?:\\s+(?!(?:est|sont|qui|que|où|plus|moins)\\b)[\\w'’\\-]+){0,3})\\s+(?:est|sont)\\s+(?:(?:une?|le|la|les|des)\\s+|l['’])\\s*(?!(?:cas|fait|plus|même|seule?|premi[eè]re?|meilleure?)\\b)(?:[\\w'’\\-]+(?:\\s+(?!mais\\b)[\\w'’\\-]+){0,2}?\\s+(?:(?:qui|que|dont|où|de|du|des|à|au|en|entre|par|pour|sur|contenant|comportant|permettant|composée?|formée?|située?)\\b|d['’])|[\\w'’]+ement\\b)",
+  "(?i)\\bon\\s+(?:appelle|nomme)\\s+(?:(?:une?|le|la|les|des)\\s+|l['’])?«\\s*(?<terme>[^»]{2,50}?)\\s*»",
+  "(?i)\\bon\\s+(?:appelle|nomme)\\s+(?:(?:une?|le|la|les|des)\\s+|l['’])?(?<terme>[^\\W\\d_][\\w'’\\-]*(?:\\s+[\\w'’\\-]+){0,4}?)(?=\\s+(?:une?|des|le|la|les|tout|toute|celui|celle|ce)\\b|\\s+l['’]|\\s*[:,])",
+  "(?i)\\b(?:appelée?s?|nommée?s?|appelees?|nommees?)\\s+(?:(?:aussi|parfois|encore|également)\\s+)*«\\s*(?<terme>[^»]{2,50}?)\\s*»",
+  "(?i)\\b(?:appelée?s?|nommée?s?|appelees?|nommees?)\\s+(?:(?:aussi|parfois|encore|également)\\s+)*(?:(?:une?|le|la|les|des)\\s+|l['’])?(?<terme>[^\\W\\d_][\\w'’\\-]*(?:\\s+(?!(?:qui|que|dont|car|et|est|sont|parce|lorsque|quand|si|où|en|dans|avec|par|pour)\\b)[\\w'’\\-]+){0,3})",
+  "(?i)(?:^|[:,;]\\s*)c['’]est\\s+(?:(?:le|la|les)\\s+|l['’])(?<terme>(?!(?:exemple|cas|fait|moment|jour|tout|rien|chose|vrai|faux|lieu|plus|même|comte|roi|début|fin)\\b)[^\\W\\d_][\\w'’\\-]*(?:\\s+[\\w'’\\-]+){0,2}?)(?=\\s*[.,;!?]|$)",
+  "(?i)^\\s*[^\\W\\d_].{20,}?\\s+est\\s+une?\\s+(?<terme>(?!(?:exemple|cas|fait|moment|problème|solution|réponse|chose)\\b)[^\\W\\d_][\\w'’\\-]*)(?=\\s*[.;!?]|$)",
+  "(?i)^\\s*(?:(?:une?|le|la|les)\\s+|l['’])?(?<terme>(?!(?:il|elle|ils|elles|on|ce|c['’]|cela|ceci|ça|qui|que|dont|dans|pour|avec|sans|sur|sous|entre|figure|schéma|doc|document|question|réponse|tableau|graphique|son|sa|ses|leur|notre|cette|cet|ces|chaque|tout|toute|en|au|aux|à|si|lorsque|quand)\\b)[^\\W\\d_][\\w'’\\-]*(?:\\s+[\\w'’\\-]+){0,3}?)\\s+(?:(?:désigne|signifie)|correspond\\s+(?:à|aux?))\\s+(?=\\w.{6,})"
  ],
  "vocabulaire": [
   "(?i)(?<![\\*\\p{L}])(?:(?:un|une|le|la|les|du|des|de)\\s+|l['’])?(?<terme>[\\p{L}][\\p{L}0-9'’\\-]*(?:\\s+[\\p{L}0-9'’\\-]+){0,2}?[\\p{L}])\\s*\\*(?!\\*|\\s+\\d)(?=[\\s.,;:!?)]|$)",
@@ -24,13 +25,30 @@
   "(?im)^\\s*(?:remarque(?:s)?|exemple(?:s)?|r[eé]sultats?(?:\\s+des\\s+mesures)?|observation(?:s)?|interpr[eé]tation|hypoth[eè]se(?:s)?|protocole(?:\\s+exp[eé]rimental)?|mat[eé]riel)(?:\\s+\\d+)?\\s*(?::\\s*[^\\r\\n]*)?$"
  ],
  "exercice": [
-  "(?im)^\\s*(?:exercice|ex\\.?)\\s*(?:n[°o]?\\s*)?(?<numero>\\d+[a-z]?)(?:\\s*(?:p\\.?|page)\\s*(?<page>\\d+))?(?:\\s*[:\\-.–—]\\s*[^\\r\\n]*)?\\s*$",
-  "(?im)^\\s*(?:activit[eé]|tp|td|dm|ds|fiche)\\s*(?:n[°o]?\\s*)?(?<numero>\\d+[a-z]?)(?:\\s*(?:p\\.?|page)\\s*(?<page>\\d+))?(?:\\s*[:\\-.–—]\\s*[^\\r\\n]*)?\\s*$",
+  "(?i)^\\s*(?:exercices?|activités?|act\\.?|tp|td|dm|ds|fiche|évaluation|consignes?|corrections?|corrigée?s?|questions?|réponses?)(?:\\s+(?:de\\s+l['’]|de\\s+|des\\s+|du\\s+)?(?:exercices?|ex\\.?|activités?))?\\s*(?:n[°o]\\s*)?(?:(?<numero>\\d{1,3}[a-z]?)\\b(?:[\\s,(]*(?:p\\.?|pages?)\\s*(?<page>\\d+))?|(?:p\\.?|pages?)\\s*(?<page2>\\d+)|(?=\\s*(?:[:.]|$)))",
+  "(?i)^\\s*ex\\s?\\.?\\s*(?:n[°o]\\s*)?(?<numero>\\d{1,3}[a-z]?)\\b(?:[\\s,(]*(?:p\\.?|pages?)\\s*(?<page>\\d+))?",
+  "(?i)^\\s*\\w{2,8}\\.?\\s+(?:p\\.?|pages?)\\s*(?<page>\\d{1,3})[\\s,\\-–/et\\d]*$"
+ ],
+ "fiche": [
   "(?im)^\\s*(?:doc(?:ument)?\\.?)\\s*(?:n[°o]?\\s*)?(?<numero>\\d+[a-z]?|(?-i:[A-F])(?![\\p{L}]))(?:\\s*(?:p\\.?|page)\\s*(?<page>\\d+))?(?:\\s*[:\\-.–—]\\s*[^\\r\\n]*)?\\s*$",
   "(?im)^\\s*(?:question|q\\.?)\\s*(?:n[°o]?\\s*)?(?<numero>\\d+[a-z]?)(?:\\s*[:\\-.–—)]\\s*[^\\r\\n]*)?\\s*$",
-  "(?im)^\\s*(?:corrig[eé]e?|correction)(?:\\s+(?:de\\s+l['’]|des\\s+|du\\s+)?(?:exercice|ex\\.?|activit[eé]|q\\.?)\\s*(?:n[°o]?\\s*)?(?<numero>\\d+[a-z]?))?(?:\\s*(?:p\\.?|page)\\s*(?<page>\\d+))?(?:\\s*[:\\-.–—]\\s*[^\\r\\n]*)?\\s*$",
   "(?im)^\\s*q\\s*\\.?\\s*(?<numero>\\d{1,2})\\s*(?:[,:.)\\-–—]|\\s+(?:doc|document)\\b)"
  ],
+ "structure": {
+  "puce": "^\\s*[-•–]\\s*",
+  "numero": "(?s)^\\s*(?:[-•–]\\s*)?(?<numero>\\d{1,2})\\s*[.)/\\-–]\\s*(?=[^\\W\\d_]|[«\\\"(])(?<reste>.*)$",
+  "debut": "^\\s*(?:[-•–]\\s*[^\\W\\d_]|\\d{1,2}\\s*[.)/]\\s*(?:[^\\W\\d_]|«)|\\d{1,2}\\s*[-–]\\s*[^\\W\\d_]|[a-h]\\s*\\)\\s|[A-H]\\s*[.):\\-–]\\s*[^\\W_]|[IVX]{1,4}\\s*[.):\\-–]\\s*[^\\W_]|(?:Q\\s?\\d|Exercice|Ex\\s?\\.|Act(?:ivité)?\\b|Consignes?\\b|Corrections?\\b|Corrigé|Définitions?\\b|Vocabulaire\\b|Méthode\\b|Propriété\\b|Remarque|Exemple|Règle|Conclusion|Introduction|Questions?\\b|Chap|Doc\\s?\\d))",
+  "terme": "^\\s*(?:(?:Une?|Le|La|Les|Des)\\s|L['’])?\\s*[^\\W\\d_][\\w'’\\-]*(?:\\s[\\w'’\\-]+){0,4}\\s*:\\s*\\S",
+  "question": "(?i)^\\s*(?:(?:donner|donnez?|expliquer|expliquez?|calculez?|complétez?|compl[eè]tes?|rel[eè]ves?|relevez|proposes?|recopiez?|justifiez?|citez?|décris|décrivez|comparez?|traces?|construis|résous|résoudre|développez?|factorisez?|réduis|simplifiez?|conclure|indiquez?|nommez?|entourez?|placez?|identifiez?|rédigez?|soulignez?|trouvez?|montrez?|démontrez?|écris|lis|observez?|associez?|classez?)\\b|(?:quel|quelle|quels|quelles|comment|pourquoi|où|combien|qui|que)\\b|qu['’]|(?:à|a|de|en|dans|sur)\\s(?:quel|quelle|quels|quelles|quoi)\\b|d['’]après\\s(?:quel|quelle|quels|quelles|quoi)\\b)",
+  "lecon": "(?i)^\\s*(?:(?-i:(?:I|II|III|IV|V|VI|VII|VIII|IX|X)\\s*[.):\\-–]|[A-H]\\s*[.):\\-–]\\s)|chap|thème|séquence|leçon|définitions?\\b|vocabulaire\\b|vocabulary\\b|m[ée]mento|méthode|propriété|règle|introduction\\b|intro\\b|loi\\s|théorème|résumé|bilan)",
+  "methode": "(?i)^\\s*(?:méthode|règle|défin|m[ée]mento|vocab)",
+  "suite": "(?i)^\\s*(?:corr|cons|quest|rép)",
+  "correction": "(?i)^\\s*corr",
+  "lexique": "(?i)^\\s*(?:\\d\\s*[.)]\\s*)?(?:vocabulaire|vocabulary|définitions?|lexique|mots?[-\\s]?cl)",
+  "motdef": "(?s)^\\s*(?:[-•–]\\s*)?(?<terme>[^\\W\\d_][\\w'’\\-]*(?:\\s+[\\w'’\\-]+){0,4}?)\\s*[:=]\\s*[^\\W_].+$",
+  "annonce": "(?i)^\\s*(?:bilan|définitions?|remarque|rappel|à\\s+retenir|conclusion|attention)\\s*:\\s*",
+  "etoile": "((?:[\\w'’\\-]+\\s+){0,3}[\\w'’\\-]*[^\\W\\d_])\\s*\\*(?!\\*|\\s*\\d)(?=[\\s.,;:!?)]|$)"
+ },
  "tests": [
   {
    "regle": "definition",
@@ -183,33 +201,133 @@
    "terme": "Activité 2 : Identifier les plaques lithosphériques"
   },
   {
-   "regle": "exercice",
+   "regle": "fiche",
    "texte": "Document 2 : Extraits de la Déclaration des droits de l'homme",
    "terme": "Document 2 : Extraits de la Déclaration des droits de l'homme"
   },
   {
-   "regle": "exercice",
+   "regle": "fiche",
    "texte": "Document sur la Première Guerre mondiale vu en classe.",
    "terme": null
   },
   {
-   "regle": "exercice",
+   "regle": "fiche",
    "texte": "Q 1, doc 1 : Quel est le premier texte garantissant la liberté pour les citoyens ?",
    "terme": "Q 1, doc 1"
   },
   {
-   "regle": "exercice",
+   "regle": "fiche",
    "texte": "Q4, Relèves quelles sont les 2 libertés les plus importantes pour les français.",
    "terme": "Q4"
   },
   {
-   "regle": "exercice",
+   "regle": "fiche",
    "texte": "Q 2 : Complète le tableau suivant",
    "terme": "Q 2"
   },
   {
-   "regle": "exercice",
+   "regle": "fiche",
    "texte": "Quelques libertés sont garanties par la Constitution.",
+   "terme": null
+  },
+  {
+   "regle": "definition",
+   "texte": "- Une corporation : elle regroupe obligatoirement toutes les personnes qui exercent le même métier.",
+   "terme": "corporation"
+  },
+  {
+   "regle": "definition",
+   "texte": "Les ordres mendiants : ordres religieux fondé sur la pauvreté comme exemple de vie chrétienne.",
+   "terme": "ordres mendiants"
+  },
+  {
+   "regle": "definition",
+   "texte": "L'opposé d'un nombre relatif est le nombre de même distance à zéro et de signe contraire.",
+   "terme": "opposé d'un nombre relatif"
+  },
+  {
+   "regle": "definition",
+   "texte": "Le magma est un liquide contenant des éléments solides et des gaz dissous.",
+   "terme": "magma"
+  },
+  {
+   "regle": "definition",
+   "texte": "Grâce à des dons, ils construisent des hôpitaux appelés « hôtels Dieu » et viennent en aide aux pauvres.",
+   "terme": "hôtels Dieu"
+  },
+  {
+   "regle": "definition",
+   "texte": "Il a délégué ses pouvoirs à de riches bourgeois appelés patriciens (doc 1 page 62)",
+   "terme": "patriciens"
+  },
+  {
+   "regle": "definition",
+   "texte": "Dans certains cas, les esclaves fuient, c'est le marronnage.",
+   "terme": "marronnage"
+  },
+  {
+   "regle": "definition",
+   "texte": "C'est une religion monothéiste dont le prophète se nomme Muhammad.",
+   "terme": null
+  },
+  {
+   "regle": "definition",
+   "texte": "Correction : le seigneur impose des banalités aux paysans.",
+   "terme": null
+  },
+  {
+   "regle": "definition",
+   "texte": "Bruges est une ville européenne, qui se situe aujourd'hui en Belgique.",
+   "terme": null
+  },
+  {
+   "regle": "definition",
+   "texte": "L'urbanisation est un phénomène ancien mais qui est en forte croissance.",
+   "terme": null
+  },
+  {
+   "regle": "definition",
+   "texte": "RN1 : effectuer le calcul suivant en détaillant.",
+   "terme": null
+  },
+  {
+   "regle": "definition",
+   "texte": "Lesson 5 : My daily routine at school",
+   "terme": null
+  },
+  {
+   "regle": "exercice",
+   "texte": "Act p 42 1-2-3-4",
+   "terme": "Act p 42 1-2-3-4"
+  },
+  {
+   "regle": "exercice",
+   "texte": "Consigne 2 :",
+   "terme": "Consigne 2 :"
+  },
+  {
+   "regle": "exercice",
+   "texte": "Correction :",
+   "terme": "Correction :"
+  },
+  {
+   "regle": "exercice",
+   "texte": "Correction de l'exercice 4 p. 12",
+   "terme": "Correction de l'exercice 4 p. 12"
+  },
+  {
+   "regle": "exercice",
+   "texte": "Ex : 3 + 5 = 8",
+   "terme": null
+  },
+  {
+   "regle": "exercice",
+   "texte": "Consignes de sécurité à respecter en laboratoire",
+   "terme": null
+  },
+  {
+   "regle": "exercice",
+   "texte": "Questionner les documents permet de comprendre",
    "terme": null
   }
  ]

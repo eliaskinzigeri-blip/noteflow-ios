@@ -107,23 +107,19 @@ extension HandwritingReader {
         let circuit = lines.contains { $0.text.range(of: #"(?i)\b(circuit|lampes?|intensités?|ampèremètres?|mA)\b"#, options: .regularExpression) != nil }
         let seen = Set(lines.flatMap { ScanVocabulary.options($0.text) })
         var tokens = [[String:Any]](), counts = [String:Int]()
-        var previous: Line?, weight = 0, total = 0.0
-        for line in lines {
+        var weight = 0, total = 0.0
+        let written = lines.filter { $0.text.contains { !$0.isWhitespace } }
+        let breaks = ScanStructure.breaks(written.map { (l: Line) -> ScanStructure.Row in
+            ScanStructure.Row(text: l.text, left: Double(l.box.minX), right: Double(l.box.maxX), y: Double(1 - l.box.midY))
+        })
+        for (line, gap) in zip(written, breaks) {
             let nearby = alternatives.filter {
                 abs($0.box.midY-line.box.midY) < 0.008 && $0.box.intersects(line.box) && $0.text != line.text
             }.flatMap { ScanVocabulary.options($0.text) }
             let raw = line.text
             let ranges = raw.ranges(of: #/\S+/#)
             guard !ranges.isEmpty else { continue }
-            if let prev = previous {
-                let gap = abs(prev.box.midY - line.box.midY)
-                let height = max(0.005, (prev.box.height + line.box.height) / 2)
-                let separated = gap > max(0.032, min(height * 1.35, 0.040))
-                if separated || (gap > 0.012 && raw.hasPrefix("-")) {
-                    tokens.append(["t":"\n"])
-                }
-            }
-            previous = line
+            if !tokens.isEmpty, gap != .none { tokens.append(gap == .hard ? ["t":"\n"] : ["t":"\n", "g":false]) }
             var i = 0
             while i < ranges.count {
                 let start = ranges[i].lowerBound
@@ -166,6 +162,12 @@ extension HandwritingReader {
             for j in tokens.indices where tokens[j]["c"] as? String == main { tokens[j]["c"] = nil }
         }
         return Page(tokens: tokens, confidence: total / Double(max(1,weight)), ms: 0)
+    }
+
+    /// Sans les bouts de lignes de la page d'en face (colonne d'au moins trois débuts ou fins de ligne contre le bord)
+    static func thisPage(_ lines: [Line]) -> [Line] {
+        let right = lines.filter { $0.box.minX > 0.85 }, left = lines.filter { $0.box.maxX < 0.1 }
+        return lines.filter { !(right.count >= 3 && $0.box.minX > 0.85) && !(left.count >= 3 && $0.box.maxX < 0.1) }
     }
 
     /// Lignes manuscrites sûres. Sous 0,8 le modèle est devant de l'imprimé ou un dessin (mesuré sur ses pages).
@@ -216,7 +218,7 @@ extension HandwritingReader {
         let contrast = more() ? contrasted(cg, orientation: .up) : []
         let base = merge(merge(original, clean), contrast)
         let small = more() ? smaller(cg, orientation: .up) : []
-        let all = combine(order(splitTall(choose(merge(base, small), small), using: small)), hand)
+        let all = thisPage(combine(order(splitTall(choose(merge(base, small), small), using: small)), hand))
         // Schémas : les étiquettes du dessin (A, B, L₁…) ne font pas partie du texte de la leçon
         let found = SchemaDetector.detect(cg, text: written(read, all, width: cg.width, height: cg.height))
         let lines = all.filter { line in !found.contains { isLabel(topDown(line.box), of: $0) } }
@@ -262,13 +264,16 @@ extension HandwritingReader {
     /// Les lignes déjà lues, pour que le détecteur de schémas ne prenne pas l'écriture pour un dessin : celles du modèle
     /// (ligne de base exacte, même peu sûres), puis celles que seul Vision a lues (imprimé).
     static func written(_ read: [HandModel.Line], _ all: [Line], width: Int, height: Int) -> [SchemaDetector.Text] {
-        read.map { l in
-            .init(base: l.base.map { CGPoint(x: $0.x / CGFloat(width), y: $0.y / CGFloat(height)) },
-                  letters: l.text.filter(\.isLetter).count, sure: l.confidence)
-        } + all.filter { $0.sure == nil }.map { l in
-            let r = topDown(l.box), y = r.maxY - 0.2 * r.height
-            return .init(base: [CGPoint(x: r.minX, y: y), CGPoint(x: r.maxX, y: y)], letters: l.text.filter(\.isLetter).count, sure: 1)
+        let hand: [SchemaDetector.Text] = read.map { (l: HandModel.Line) -> SchemaDetector.Text in
+            SchemaDetector.Text(base: l.base.map { CGPoint(x: $0.x / CGFloat(width), y: $0.y / CGFloat(height)) },
+                                letters: l.text.filter(\.isLetter).count, sure: l.confidence)
         }
+        let printed: [SchemaDetector.Text] = all.filter { $0.sure == nil }.map { (l: Line) -> SchemaDetector.Text in
+            let r = topDown(l.box), y = r.maxY - 0.2 * r.height
+            return SchemaDetector.Text(base: [CGPoint(x: r.minX, y: y), CGPoint(x: r.maxX, y: y)],
+                                       letters: l.text.filter(\.isLetter).count, sure: 1)
+        }
+        return hand + printed
     }
 
     /// Étiquette d'un schéma : au centre du cadre et presque entièrement dedans (une ligne de leçon dépasse largement)

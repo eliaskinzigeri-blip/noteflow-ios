@@ -156,11 +156,12 @@ struct LectureTests {
               let raw = try? JSONSerialization.jsonObject(with: Data(contentsOf: rulesURL)) as? [String: Any],
               let cases = raw["tests"] as? [[String: Any]] else { fatalError("ScanRules.json illisible") }
         precondition(rules.definition.count == (raw["definition"] as! [String]).count, "une règle de définition ne compile pas")
+        precondition(rules.structure.count == (raw["structure"] as! [String: String]).count && rules.fiche.count == (raw["fiche"] as! [String]).count, "une règle de structure ne compile pas")
         precondition(rules.exercice.count == (raw["exercice"] as! [String]).count && rules.titre.count == (raw["titre"] as! [String]).count
                      && rules.vocabulaire.count == (raw["vocabulaire"] as! [String]).count, "une règle ne compile pas")
         for c in cases {
             let kind = c["regle"] as! String, text = c["texte"] as! String, want = c["terme"] as? String
-            let list = ["definition": rules.definition, "vocabulaire": rules.vocabulaire, "titre": rules.titre, "exercice": rules.exercice][kind]!
+            let list = ["definition": rules.definition, "vocabulaire": rules.vocabulaire, "titre": rules.titre, "exercice": rules.exercice, "fiche": rules.fiche][kind]!
             let m = ScanStructure.first(list, in: text)
             if want == nil { precondition(m == nil, "faux positif \(kind) : \(text)"); continue }
             precondition(m != nil, "non reconnu \(kind) : \(text)")
@@ -197,6 +198,35 @@ struct LectureTests {
         let wl = ws.exercises[0]["lines"] as! [[String: String]]
         precondition(wl.contains { $0["ink"] == "rouge" } && wl.first?["t"]?.hasPrefix("Partie 1") == true, "lignes de la fiche : \(wl)")
         precondition(found.kind == nil, "une leçon n'est pas une page d'exercices")
+        // Paragraphes : selon l'interligne de la page ; une définition ou une question commence toujours un paragraphe
+        let rows: [(String, Double, Double)] = [("2. Vocabulaire", 0.3, 0.22), ("- Une corporation : elle regroupe toutes les personnes qui", 0.87, 0.26),
+            ("exercent le même métier. Elle fixe les conditions de travail", 0.87, 0.284), ("et la qualité des objets.", 0.6, 0.308),
+            ("Une corvée : travail gratuit effectué par les paysans pour", 0.9, 0.332), ("le seigneur.", 0.25, 0.356),
+            ("Quel magma est à l'origine d'une éruption effusive ?", 0.6, 0.404), ("le magma peu visqueux", 0.45, 0.428),
+            ("De quoi dépend le type d'éruption ?", 0.48, 0.452), ("il dépend de la viscosité", 0.59, 0.476)]
+        let cut = ScanStructure.breaks(rows.map { .init(text: $0.0, left: 0.12, right: $0.1, y: $0.2) }, rules: rules)
+        precondition(cut == [.hard, .hard, .none, .none, .soft, .none, .hard, .soft, .soft, .soft], "paragraphes : \(cut)")
+        var cutTokens = [[String: Any]]()
+        for (r, b) in zip(rows, cut) {
+            if !cutTokens.isEmpty, b != .none { cutTokens.append(["t": "\n", "g": b == .hard]) }
+            cutTokens += toks(r.0)
+        }
+        let mixed = ScanStructure.analyze(cutTokens, rules: rules)
+        precondition(mixed.definitions.compactMap { $0["term"] as? String } == ["corporation", "corvée"], "vocabulaire : \(mixed.definitions)")
+        precondition((mixed.definitions[0]["text"] as! String).hasSuffix("la qualité des objets."), "définition entière : \(mixed.definitions[0])")
+        precondition(mixed.exercises.count == 1 && (mixed.exercises[0]["lines"] as! [[String: String]]).count == 4 && mixed.kind == nil, "questions sans numéro : \(mixed.exercises)")
+        // Réponses numérotées puis correction : page d'exercices ; étapes d'une méthode et parties de la leçon : non
+        let answers = ScanStructure.analyze(toks("2) Le seigneur peut envoyer des paysans au pilori.") + nl + toks("3) Les paysans doivent effectuer la corvée.") + nl
+            + toks("Correction :") + nl + toks("Consigne 2 :") + nl + toks("Le seigneur impose des banalités.", "rouge"), rules: rules)
+        precondition(answers.kind == "exercice" && answers.exercises.count == 1, "réponses et correction : \(answers)")
+        let method = ScanStructure.analyze(toks("Méthode") + nl + toks("1. Trouver le plus petit dénominateur commun.") + nl + toks("2. Réécrire les deux fractions.") + nl
+            + toks("II. L'origine d'une éruption") + nl + toks("1. Le magma et son origine") + nl + toks("Le magma est un liquide contenant des gaz."), rules: rules)
+        precondition(method.exercises.isEmpty && method.kind == nil && method.definitions.count == 1, "méthode : \(method)")
+        let stars = ScanStructure.analyze(toks("Les pauvres s'installent dans des bidonvilles* et c'est l'exode rural* qui explique le quartier des affaires ou CBD*."), rules: rules)
+        precondition(stars.definitions.compactMap { $0["term"] as? String } == ["bidonvilles", "exode rural", "CBD"], "étoiles : \(stars.definitions)")
+        let maths = ScanStructure.analyze(toks("Ex 12 p 45") + nl + toks("a) A = 3x + 5x = 8x") + nl + toks("b) B = 7a - 2a = 5a") + nl
+            + toks("Ex 15 p 46") + nl + toks("1) Le périmètre est 16 cm."), rules: rules)
+        precondition(maths.kind == "exercice" && maths.exercises.compactMap { $0["numero"] as? String } == ["12", "15"], "deux exercices : \(maths)")
         // Vocabulaire du collège (customWords)
         let course = ScanVocabulary.load(URL(fileURLWithPath: "ios/NoteFlow/VocabulaireCollege.txt"))
         precondition(course.count > 2000 && course.contains("circuit en dérivation") && !course.contains { $0.hasPrefix("#") }, "vocabulaire : \(course.count)")
