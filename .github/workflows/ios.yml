@@ -39,7 +39,7 @@ jobs:
       # À chaque compilation : une lecture cassée n'est jamais publiée
       - name: Tester la lecture
         run: |
-          cp ios/NoteFlow/LexiqueScan.txt ios/NoteFlow/Francais.bin ios/NoteFlow/Mots.txt "$RUNNER_TEMP/"
+          cp ios/NoteFlow/LexiqueScan.txt ios/NoteFlow/Francais.bin ios/NoteFlow/Mots.txt ios/NoteFlow/Suites.bin "$RUNNER_TEMP/"
           for m in Lignes Ecriture; do xcrun coremlcompiler compile "ios/NoteFlow/$m.mlpackage" "$RUNNER_TEMP"; done
           xcrun --sdk macosx swiftc -O -swift-version 5 ios/NoteFlow/{HandModel,HandwritingReader,ScanTokens,ScanVocabulary,SchemaDetector,ScanStructure,ScanDocuments}.swift scripts/test-lecture.swift -o "$RUNNER_TEMP/test-lecture"
           "$RUNNER_TEMP/test-lecture" scripts

@@ -4,7 +4,7 @@ import CoreML
 import ImageIO
 
 /// Lecture de l'écriture d'Elias par son propre modèle, sur l'iPhone et hors ligne.
-/// `Lignes` suit chaque ligne d'écriture, `Ecriture` lit la ligne redressée, `Francais.bin` départage les mots.
+/// `Lignes` suit chaque ligne d'écriture, `Ecriture` lit la ligne redressée, `Francais.bin` et `Suites.bin` départagent les mots.
 /// Le prétraitement est le même, au pixel près, que celui de l'entraînement : ne pas le changer sans réentraîner.
 enum HandModel {
     struct Line {
@@ -370,7 +370,9 @@ enum HandModel {
 
 /// Français : fréquence des suites de lettres, des mots et des paires de mots
 final class French {
-    private let keys: [UInt32], vals: [UInt8]
+    private struct Table { let keys: [UInt32], vals: [UInt8] }
+    private let table: Table                  // lettres et mots (Francais.bin)
+    private lazy var chains = French.table(Bundle.main.url(forResource: "Suites", withExtension: "bin"))   // suites de 1 à 3 mots
     private let bytes = HandModel.symbols.map { $0.map { Array(String($0).utf8) } ?? [] }
     private let low = HandModel.symbols.map { $0.map { String($0).lowercased() } ?? "" }
     private let letter = HandModel.symbols.map { $0?.isLetter ?? false }
@@ -378,21 +380,27 @@ final class French {
     private let ends = Set(HandModel.symbols.indices.filter { HandModel.symbols[$0].map { " ,.;:!?)'»-".contains($0) } ?? false }.map(UInt8.init))
 
     init?(url: URL? = Bundle.main.url(forResource: "Francais", withExtension: "bin")) {
+        guard let t = French.table(url) else { return nil }
+        table = t
+    }
+    /// Clés 32 bits triées, puis une valeur par clé (−log P × 16)
+    private static func table(_ url: URL?) -> Table? {
         guard let url, let d = try? Data(contentsOf: url), d.count > 4 else { return nil }
         let n = Int(d[0]) | Int(d[1]) << 8 | Int(d[2]) << 16 | Int(d[3]) << 24
         guard d.count == 4 + n * 5 else { return nil }
-        keys = [UInt32](unsafeUninitializedCapacity: n) { b, c in
+        let keys = [UInt32](unsafeUninitializedCapacity: n) { b, c in
             _ = d.copyBytes(to: UnsafeMutableRawBufferPointer(b), from: 4..<(4 + 4 * n)); c = n
         }
-        vals = [UInt8](d[(4 + 4 * n)...])
+        return Table(keys: keys, vals: [UInt8](d[(4 + 4 * n)...]))
     }
 
-    private func find(_ h: UInt32) -> Float? {
-        var a = 0, b = keys.count - 1
+    private func find(_ h: UInt32) -> Float? { find(h, table) }
+    private func find(_ h: UInt32, _ t: Table) -> Float? {
+        var a = 0, b = t.keys.count - 1
         while a <= b {
             let m = (a + b) / 2
-            if keys[m] == h { return -Float(vals[m]) / 16 }
-            if keys[m] < h { a = m + 1 } else { b = m - 1 }
+            if t.keys[m] == h { return -Float(t.vals[m]) / 16 }
+            if t.keys[m] < h { a = m + 1 } else { b = m - 1 }
         }
         return nil
     }
@@ -406,6 +414,20 @@ final class French {
         guard !w.isEmpty, w.allSatisfy(\.isLetter) else { return 0 }
         guard let a = find(hash([Array("w\(w)".utf8)])) else { return -9.5 }
         return max(a * 0.5, p.isEmpty ? -99 : find(hash([Array("b\(p) \(w)".utf8)])) ?? -99)
+    }
+
+    /// Log P de la lettre `c` après les lettres `ctx`
+    private func char(_ ctx: [UInt8], _ c: UInt8, _ cache: inout [UInt64: Float]) -> Float {
+        let key = (ctx + [c]).reduce(UInt64(1)) { $0 << 7 | UInt64($1) }
+        if let v = cache[key] { return v }
+        var pen: Float = 0, r: Float = 0, k = min(5, ctx.count)
+        while true {
+            if let v = find(hash([[99]] + ctx.suffix(k).map { bytes[Int($0)] } + [bytes[Int(c)]])) { r = pen + v; break }
+            pen -= 0.9
+            if k == 0 { r = pen - 14; break }
+            k -= 1
+        }
+        cache[key] = r; return r
     }
 
     /// Recherche en faisceau : lettres vues par le modèle + vraisemblance en français
@@ -422,22 +444,10 @@ final class French {
             while o.count < k, i > 0 { o.append(nodes[i].c); i = nodes[i].up }
             return o.reversed()
         }
-        func char(_ ctx: [UInt8], _ c: UInt8) -> Float {
-            let key = (ctx + [c]).reduce(UInt64(1)) { $0 << 7 | UInt64($1) }
-            if let v = cache[key] { return v }
-            var pen: Float = 0, r: Float = 0, k = min(5, ctx.count)
-            while true {
-                if let v = find(hash([[99]] + ctx.suffix(k).map { bytes[Int($0)] } + [bytes[Int(c)]])) { r = pen + v; break }
-                pen -= 0.9
-                if k == 0 { r = pen - 14; break }
-                k -= 1
-            }
-            cache[key] = r; return r
-        }
         func child(_ n: Int, _ c: UInt8) -> Int {
             if let k = kids[n << 7 | Int(c)] { return k }
             let five = last(n, 5)
-            var s = nodes[n].score + a * char(nodes[n].n < 5 ? [space] + five : five, c) + b
+            var s = nodes[n].score + a * char(nodes[n].n < 5 ? [space] + five : five, c, &cache) + b
             if ends.contains(c), n > 0, letter[Int(nodes[n].c)] {
                 let t = last(n, 60).map { HandModel.symbols[Int($0)].map(String.init) ?? "" }.joined()
                 let w = t.split { " '-".contains($0) }.map(String.init)
@@ -469,9 +479,12 @@ final class French {
             } }
             B = Array(N.values.sorted { add($0.pb, $0.pn) + nodes[$0.node].score > add($1.pb, $1.pn) + nodes[$1.node].score }.prefix(beam))
         }
-        guard let best = B.max(by: { add($0.pb, $0.pn) + nodes[$0.node].score < add($1.pb, $1.pn) + nodes[$1.node].score }) else { return ("", []) }
-        let text = String(last(best.node, 4000).compactMap { HandModel.symbols[Int($0)] }).trimmingCharacters(in: .whitespaces)
-        return correct(text, p, steps)
+        var texts = [String]()
+        for h in B.sorted(by: { add($0.pb, $0.pn) + nodes[$0.node].score > add($1.pb, $1.pn) + nodes[$1.node].score }) where texts.count < 5 {
+            let t = String(last(h.node, 4000).compactMap { HandModel.symbols[Int($0)] }).trimmingCharacters(in: .whitespaces)
+            if !texts.contains(t) { texts.append(t) }
+        }
+        return choose(texts, p, steps, &cache)
     }
 
     // MARK: Dictionnaire
@@ -486,7 +499,7 @@ final class French {
         }
         return (known, sizes)
     }()
-    func load() { _ = book }                  // une fois, avant de lire les lignes en parallèle
+    func load() { _ = book; _ = chains }                  // une fois, avant de lire les lignes en parallèle
 
     static func plain(_ w: String) -> [UInt8] {
         var o = [UInt8]()
@@ -505,8 +518,8 @@ final class French {
         return o
     }
 
-    /// Les 24 mots du dictionnaire les plus proches (`limit` lettres d'écart au plus, accents ignorés)
-    private func near(_ w: String, _ limit: Int) -> [String] {
+    /// Les `count` mots du dictionnaire les plus proches (`limit` lettres d'écart au plus, accents ignorés)
+    private func near(_ w: String, _ limit: Int, _ count: Int) -> [String] {
         let a = French.plain(w)
         var out = [[(Int, String)]](repeating: [], count: limit + 1), row = [Int](), here = [Bool](repeating: false, count: 256)
         for c in a { here[Int(c)] = true }
@@ -527,20 +540,52 @@ final class French {
                 if row[n] <= limit { out[row[n]].append((rank, word)) }
             }
         }
-        return Array(out.flatMap { $0.sorted { $0.0 < $1.0 }.map(\.1) }.prefix(24))   // à égalité, le plus fréquent d'abord
+        return Array(out.flatMap { $0.sorted { $0.0 < $1.0 }.map(\.1) }.prefix(count))   // à égalité, le plus fréquent d'abord
     }
 
     private static let codes = Dictionary(uniqueKeysWithValues: HandModel.symbols.enumerated().compactMap { i, c in c.map { ($0, i) } })
 
-    /// Mot absent du dictionnaire : parmi les mots proches, celui que l'image de la ligne confirme le mieux (probabilité
-    /// exacte du modèle, qui connaît cette écriture). Trop loin de l'image (nom propre, faute de l'élève) : le mot reste.
-    /// Seules les lettres du mot sont recalculées : le reste de la ligne est repris du calcul complet.
-    func correct(_ text: String, _ p: [Float], _ steps: Int) -> (String, Set<Int>) {
-        var doubt = Set<Int>()                // rang des mots inconnus dans la ligne
-        guard !book.known.isEmpty, steps > 1 else { return (text, doubt) }
-        let n = HandModel.symbols.count, none: Float = -1e9
+    /// Log P d'un mot après les deux précédents (nil : début de ligne)
+    private func chain(_ a: String?, _ b: String?, _ w: String, _ t: Table) -> Float {
+        func at(_ s: String) -> Float? { find(hash([Array(s.utf8)]), t) }
+        guard let one = at("u" + w) else { return book.known.contains(w) ? -15 : -21 }
+        guard let b, at("u" + b) != nil else { return one }
+        let two = max(one - 0.9, at("b\(b) \(w)") ?? -99)
+        guard let a, at("b\(a) \(b)") != nil else { return two }
+        return max(two - 0.9, at("t\(a) \(b) \(w)") ?? -99)
+    }
+    /// Mots, nombres (« 0 ») et fins de phrase (« . ») d'un bout de ligne
+    private static func tokens(_ s: ArraySlice<Character>) -> [String] {
+        var o = [String](), i = s.startIndex
+        while i < s.endIndex {
+            var j = i + 1
+            if s[i].isLetter {
+                while j < s.endIndex, s[j].isLetter { j += 1 }
+                o.append(String(s[i..<j]).lowercased())
+            } else if s[i].isASCII, s[i].isNumber {
+                while j < s.endIndex, s[j].isASCII, s[j].isNumber { j += 1 }
+                o.append("0")
+            } else if ".!?;:".contains(s[i]) { o.append(".") }
+            i = j
+        }
+        return o
+    }
+
+    /// Chaque lecture proposée est corrigée, puis la meilleure est gardée : image de l'écriture (probabilité exacte du
+    /// modèle, qui connaît cette écriture) + français (suites de lettres et de mots).
+    /// Un mot est remplacé par un mot proche si l'image et les mots voisins le confirment ; un mot connu ne l'est que nettement.
+    /// Trop loin de l'image (nom propre, faute de l'élève) : le mot reste. Rend aussi le rang des mots à vérifier.
+    func choose(_ texts: [String], _ p: [Float], _ steps: Int, _ cache: inout [UInt64: Float]) -> (String, Set<Int>) {
+        guard let first = texts.first else { return ("", []) }
+        guard !book.known.isEmpty, let chains, steps > 1 else { return (first, []) }
+        let n = HandModel.symbols.count, none: Float = -1e9, lam: Float = 0.8
+        var close = [String: [String]](), odds = [[String?]: Float]()
         func add(_ x: Float, _ y: Float) -> Float { let m = max(x, y), d = min(x, y) - m; return d < -30 ? m : m + log1p(exp(d)) }
-        var line = Array(text), at = 0, before = "", lattice: (ids: [Int], a: [Float], b: [Float], all: Float)?
+        func odd(_ a: String?, _ b: String?, _ w: String) -> Float {
+            if let v = odds[[a, b, w]] { return v }
+            let v = chain(a, b, w, chains); odds[[a, b, w]] = v; return v
+        }
+        func known(_ w: String) -> Bool { book.known.contains(w) || book.known.contains(w.replacingOccurrences(of: "oe", with: "œ")) }
         // Chemins jusqu'à (a) et à partir de (b) chaque état : blanc, lettre, blanc, lettre… blanc
         func full(_ ids: [Int]) -> (ids: [Int], a: [Float], b: [Float], all: Float) {
             let S = 2 * ids.count + 1, y = (0..<S).map { $0 % 2 == 0 ? 0 : ids[$0 / 2] }
@@ -584,33 +629,81 @@ final class French {
             }
             return to == L.ids.count ? add(sum, v[m - 1]) : sum
         }
-        while at < line.count {
-            guard line[at].isLetter else { at += 1; continue }
-            var end = at; while end < line.count, line[end].isLetter { end += 1 }
-            let part = line[at..<end], word = String(part).lowercased()
-            if part.count < 3 || part.allSatisfy(\.isUppercase) || book.known.contains(word) || book.known.contains(word.replacingOccurrences(of: "oe", with: "œ")) {
-                before = word; at = end; continue
+        func fix(_ text: String) -> (line: [Character], changed: Set<Int>) {
+            var line = Array(text), changed = Set<Int>()
+            for _ in 0..<2 {
+                var at = 0, again = false, lattice: (ids: [Int], a: [Float], b: [Float], all: Float)?
+                while at < line.count {
+                    guard line[at].isLetter else { at += 1; continue }
+                    var end = at; while end < line.count, line[end].isLetter { end += 1 }
+                    let part = line[at..<end], word = String(part).lowercased(), sure = known(word), upper = part.first!.isUppercase
+                    defer { at = end }
+                    if part.count > 1 && part.allSatisfy(\.isUppercase) || part.count < 2 && !sure { continue }
+                    let limit = min(part.count <= 4 ? 1 : part.count <= 8 ? 2 : 3, sure ? 2 : 3), name = "\(word)"
+                    if close[name] == nil { close[name] = near(word, limit, sure ? 40 : 24) }
+                    guard let list = close[name], !list.isEmpty else { continue }
+                    let before = French.tokens(line[..<at]).suffix(2).map(Optional.init), after = French.tokens(line[end...]).prefix(2)
+                    let head = [String?](repeating: nil, count: 2 - before.count) + before
+                    func french(_ w: String) -> Float {
+                        let q = head + [w] + after.map(Optional.init)
+                        return (2..<q.count).reduce(0) { $0 + odd(q[$1 - 2], q[$1 - 1], q[$1]!) }
+                    }
+                    if lattice == nil {
+                        let ids = line.compactMap { French.codes[$0] }
+                        guard ids.count == line.count else { return (line, changed) }
+                        lattice = full(ids)
+                    }
+                    let L = lattice!, base = lam * french(word)
+                    var top: Float = sure ? 1.5 : -6, best: [Character]?
+                    for w in list where w != word {
+                        var s = lam * french(w) - base
+                        if s + 3 < top { continue }
+                        let letters = upper ? Array(w.prefix(1).uppercased() + w.dropFirst()) : Array(w), ids = letters.compactMap { French.codes[$0] }
+                        guard ids.count == letters.count else { continue }
+                        s += score(L, at, end, ids) - L.all
+                        if s > top { top = s; best = letters }
+                    }
+                    if let best {
+                        changed.insert(line[..<at].filter { $0 == " " }.count)
+                        line.replaceSubrange(at..<end, with: best); end = at + best.count; lattice = nil; again = true
+                    }
+                }
+                if !again { break }
             }
-            doubt.insert(line[..<at].filter { $0 == " " }.count)
-            if lattice == nil {
-                let ids = line.compactMap { French.codes[$0] }
-                guard ids.count == line.count else { return (text, doubt) }
-                lattice = full(ids)
-            }
-            let L = lattice!
-            var best: (Float, [Character])?
-            for w in near(word, part.count <= 4 ? 1 : part.count <= 8 ? 2 : 3) {
-                let letters = part.first!.isUppercase ? Array(w.prefix(1).uppercased() + w.dropFirst()) : Array(w)
-                let ids = letters.compactMap { French.codes[$0] }
-                guard ids.count == letters.count else { continue }
-                let s = score(L, at, end, ids) - L.all + 0.3 * max(-9.5, self.word(w, after: before))
-                if s > -16, s > best?.0 ?? none { best = (s, letters) }
-            }
-            if let best {
-                line.replaceSubrange(at..<end, with: best.1); end = at + best.1.count; lattice = nil
-            }
-            before = String(line[at..<end]).lowercased(); at = end
+            return (line, changed)
         }
-        return (String(line), doubt)
+        /// Probabilité de l'image pour une ligne entière
+        func whole(_ ids: [Int]) -> Float {
+            let S = 2 * ids.count + 1, y = (0..<S).map { $0 % 2 == 0 ? 0 : ids[$0 / 2] }
+            var v = [Float](repeating: none, count: S)
+            v[0] = p[0]; if S > 1 { v[1] = p[y[1]] }
+            for t in 1..<steps { for s in stride(from: S - 1, through: 0, by: -1) {
+                var x = v[s]
+                if s > 0 { x = add(x, v[s - 1]) }
+                if s > 2, s % 2 == 1, y[s] != y[s - 2] { x = add(x, v[s - 2]) }
+                v[s] = x + p[t * n + y[s]]
+            } }
+            return S > 1 ? add(v[S - 1], v[S - 2]) : v[0]
+        }
+        var best: (score: Float, line: [Character], changed: Set<Int>)?, seen = Set<String>()
+        for t in texts {
+            let (line, changed) = fix(t)
+            guard !line.isEmpty, seen.insert(String(line)).inserted else { continue }
+            let ids = line.compactMap { French.codes[$0] }
+            guard ids.count == line.count else { continue }
+            let q = [nil, nil] + French.tokens(line[...]).map(Optional.init)
+            var s = whole(ids) + 0.5 * Float(line.count) + 1.5 * lam * Float(q.count - 2)
+            s += lam * (2..<max(2, q.count)).reduce(Float(0)) { $0 + odd(q[$1 - 2], q[$1 - 1], q[$1]!) }
+            for j in ids.indices { s += 0.3 * char(([Int(space)] + ids[..<j]).suffix(5).map(UInt8.init), UInt8(ids[j]), &cache) }
+            if s > best?.score ?? -.infinity { best = (s, line, changed) }
+        }
+        guard let best else { return (first, []) }
+        // À vérifier : mots corrigés ou absents du dictionnaire
+        var doubt = best.changed, rank = 0
+        for w in best.line.split(separator: " ", omittingEmptySubsequences: false) {
+            for part in w.split(whereSeparator: { !$0.isLetter }) where part.count > 2 && !part.allSatisfy(\.isUppercase) && !known(String(part).lowercased()) { doubt.insert(rank) }
+            rank += 1
+        }
+        return (String(best.line), doubt)
     }
 }
