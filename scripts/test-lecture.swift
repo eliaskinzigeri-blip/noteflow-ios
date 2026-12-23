@@ -54,7 +54,7 @@ struct LectureTests {
         precondition((payload["byPage"] as? [[String:Any]])?.count == 2)
         precondition(JSONSerialization.isValidJSONObject(payload))
         // Schémas : une page dessinée (quadrillage clair, lignes de texte, un soulignement, un circuit avec étiquettes)
-        func drawnPage(circuit: Bool) -> CGImage {
+        func drawnPage(circuit: Bool, curve: Bool = false, table: Bool = false) -> CGImage {
             let w = 1000, h = 1300
             let c = CGContext(data:nil,width:w,height:h,bitsPerComponent:8,bytesPerRow:w*4,
                               space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue)!
@@ -76,6 +76,18 @@ struct LectureTests {
                 c.move(to:CGPoint(x:320,y:400)); c.addLine(to:CGPoint(x:332,y:430)); c.addLine(to:CGPoint(x:344,y:400))  // « A »
                 c.strokePath()
             }
+            if curve {                                                                          // une cellule : que des courbes
+                c.strokeEllipse(in:CGRect(x:300,y:300,width:360,height:240))
+                c.strokeEllipse(in:CGRect(x:430,y:380,width:90,height:70))
+                c.move(to:CGPoint(x:500,y:430)); c.addLine(to:CGPoint(x:720,y:500)); c.strokePath()
+            }
+            if table {                                                                          // 3 colonnes, 3 rangées
+                for k in 0...3 {
+                    c.move(to:CGPoint(x:250,y:300+k*80)); c.addLine(to:CGPoint(x:730,y:300+k*80))
+                    c.move(to:CGPoint(x:250+k*160,y:300)); c.addLine(to:CGPoint(x:250+k*160,y:540))
+                }
+                c.strokePath()
+            }
             return c.makeImage()!
         }
         let schemas = SchemaDetector.detect(drawnPage(circuit: true))
@@ -84,12 +96,20 @@ struct LectureTests {
         precondition(s.minX < 0.35 && s.maxX > 0.66 && s.minY < 0.61 && s.maxY > 0.76 && s.minY > 0.5, "cadre : \(s)")
         precondition(s.minX < 0.33, "l'étiquette « A » doit être dans le cadre : \(s)")
         precondition(SchemaDetector.detect(drawnPage(circuit: false)).isEmpty, "texte et soulignement ne sont pas des schémas")
+        let cells = SchemaDetector.detect(drawnPage(circuit: false, curve: true))   // la cellule est entre y = 760 et 1000 sur 1300
+        precondition(cells.count == 1 && cells[0].minX < 0.31 && cells[0].maxX > 0.71 && cells[0].minY < 0.6 && cells[0].maxY > 0.76, "courbes : \(cells)")
+        precondition(SchemaDetector.detect(drawnPage(circuit: false, table: true)).isEmpty, "un tableau n'est pas un schéma")
+        // Une ligne déjà lue n'est pas un dessin, même écrite d'un seul trait
+        let same = SchemaDetector.Text(base: [CGPoint(x: 0.29, y: 0.77), CGPoint(x: 0.73, y: 0.77)], letters: 30, sure: 0.9)
+        precondition(SchemaDetector.detect(drawnPage(circuit: false, curve: true), text: [same]).count == 1, "une ligne sous le dessin ne l'efface pas")
         // Étiquettes du schéma : les lignes lues dans son cadre (cadres Vision, origine en bas à gauche), pas celles du dehors
         let label = HandwritingReader.Line(text: "L1", box: CGRect(x: 0.4, y: 0.3, width: 0.05, height: 0.03), candidate: nil)
         let outside = HandwritingReader.Line(text: "Dans le circuit suivant", box: CGRect(x: 0.1, y: 0.8, width: 0.6, height: 0.03), candidate: nil)
         let sj = HandwritingReader.schemaJSON(CGRect(x: 0.3, y: 0.55, width: 0.4, height: 0.25), lines: [outside], inside: [label, outside])
         let labels = sj["labels"] as! [[String: Any]]
         precondition(labels.count == 1 && labels[0]["text"] as? String == "L₁", "étiquettes : \(labels)")
+        let caption = HandwritingReader.Line(text: "Edifice volcanique de type explosif", box: CGRect(x: 0.38, y: 0.17, width: 0.24, height: 0.02), candidate: nil)
+        precondition(HandwritingReader.schemaJSON(CGRect(x: 0.3, y: 0.55, width: 0.4, height: 0.25), lines: [outside, caption])["title"] as? String == "Edifice volcanique de type explosif", "légende")
         // Documents d'une fiche d'exercices (mise en page de la fiche d'EMC : trois docs en haut, Doc 4 en bas à gauche, Q4 à côté)
         let L = { (t: String, x: CGFloat, y: CGFloat, w: CGFloat) in ScanDocuments.Line(text: t, box: CGRect(x: x, y: y, width: w, height: 0.012)) }
         let fiche = [

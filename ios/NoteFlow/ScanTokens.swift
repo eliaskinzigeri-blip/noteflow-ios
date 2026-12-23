@@ -169,8 +169,9 @@ extension HandwritingReader {
     }
 
     /// Lignes manuscrites sûres. Sous 0,8 le modèle est devant de l'imprimé ou un dessin (mesuré sur ses pages).
-    static func handwriting(_ cg: CGImage) -> [Line] {
-        HandModel.read(cg).filter { $0.confidence >= 0.8 && $0.text.filter { $0.isLetter || $0.isNumber }.count >= 2 }
+    static func handwriting(_ cg: CGImage) -> [Line] { handwriting(HandModel.read(cg)) }
+    static func handwriting(_ read: [HandModel.Line]) -> [Line] {
+        read.filter { $0.confidence >= 0.8 && $0.text.filter { $0.isLetter || $0.isNumber }.count >= 2 }
             .map { Line(text: $0.text, box: $0.box, candidate: nil, rects: $0.words, sure: $0.confidence, id: $0.id, doubt: $0.doubt) }
     }
     /// La ligne du modèle `h` couvre-t-elle la ligne `v` de Vision ?
@@ -207,7 +208,8 @@ extension HandwritingReader {
         let bands: [Line] = []
         let original = bands.isEmpty ? full : merge(bands, full)
         // Son écriture : lue par le modèle entraîné sur ses cahiers. L'imprimé reste à Vision.
-        let hand = handwriting(cg)
+        let read = HandModel.read(cg)
+        let hand = handwriting(read)
         let known = full.isEmpty ? false : Double(full.filter { v in hand.contains { covers($0, v) } }.count) >= 0.6 * Double(full.count)
         let more = { !known && left() }       // page déjà lue par le modèle : relectures de Vision inutiles
         let clean = more() ? cleaned(cg, orientation: .up) : []   // sans le quadrillage du cahier
@@ -216,11 +218,8 @@ extension HandwritingReader {
         let small = more() ? smaller(cg, orientation: .up) : []
         let all = combine(order(splitTall(choose(merge(base, small), small), using: small)), hand)
         // Schémas : les étiquettes du dessin (A, B, L₁…) ne font pas partie du texte de la leçon
-        let found = SchemaDetector.detect(cg).filter { !isTable($0, lines: all) }
-        let lines = all.filter { line in
-            let r = topDown(line.box)
-            return !found.contains { $0.contains(CGPoint(x: r.midX, y: r.midY)) }
-        }
+        let found = SchemaDetector.detect(cg, text: written(read, all, width: cg.width, height: cg.height))
+        let lines = all.filter { line in !found.contains { isLabel(topDown(line.box), of: $0) } }
         let dense = lines.reduce(0) { $0 + $1.text.count } > 800
         let extra = dense && more() ? detail(cg) : []
         let alternatives = original + full + clean + small + contrast + extra
@@ -260,12 +259,21 @@ extension HandwritingReader {
         return page
     }
 
-    /// Un tableau à remplir (cadres et cases, comme « Complète le tableau ») n'est pas un schéma : il y a du texte dans
-    /// ses cases (plusieurs lignes, dont des mots entiers), alors qu'un schéma n'a que de courtes étiquettes (A, L₁, lampe).
-    static func isTable(_ box: CGRect, lines: [Line]) -> Bool {
-        let inside = lines.filter { let r = topDown($0.box); return box.contains(CGPoint(x: r.midX, y: r.midY)) }
-        let wordy = inside.filter { $0.text.filter(\.isLetter).count >= 8 }
-        return inside.count >= 5 && wordy.count >= 2
+    /// Les lignes déjà lues, pour que le détecteur de schémas ne prenne pas l'écriture pour un dessin : celles du modèle
+    /// (ligne de base exacte, même peu sûres), puis celles que seul Vision a lues (imprimé).
+    static func written(_ read: [HandModel.Line], _ all: [Line], width: Int, height: Int) -> [SchemaDetector.Text] {
+        read.map { l in
+            .init(base: l.base.map { CGPoint(x: $0.x / CGFloat(width), y: $0.y / CGFloat(height)) },
+                  letters: l.text.filter(\.isLetter).count, sure: l.confidence)
+        } + all.filter { $0.sure == nil }.map { l in
+            let r = topDown(l.box), y = r.maxY - 0.2 * r.height
+            return .init(base: [CGPoint(x: r.minX, y: y), CGPoint(x: r.maxX, y: y)], letters: l.text.filter(\.isLetter).count, sure: 1)
+        }
+    }
+
+    /// Étiquette d'un schéma : au centre du cadre et presque entièrement dedans (une ligne de leçon dépasse largement)
+    static func isLabel(_ r: CGRect, of s: CGRect) -> Bool {
+        s.contains(CGPoint(x: r.midX, y: r.midY)) && min(r.maxX, s.maxX) - max(r.minX, s.minX) >= 0.6 * r.width
     }
 
     /// Écriture petite pour la page : la moitié des lignes font moins de 2 % de la hauteur de la page
@@ -311,7 +319,7 @@ extension HandwritingReader {
     /// Cadre Vision (origine en bas à gauche) → origine en haut à gauche, comme les schémas
     static func topDown(_ r: CGRect) -> CGRect { CGRect(x: r.minX, y: 1 - r.maxY, width: r.width, height: r.height) }
 
-    /// Un schéma pour le site : son titre est la ligne juste au-dessus (« Dans le circuit suivant, … »), sinon « Schéma » ;
+    /// Un schéma pour le site : son titre est la légende juste en dessous, sinon la ligne juste au-dessus (« Dans le circuit suivant, … »), sinon « Schéma » ;
     /// ses étiquettes (A, B, L₁, « lampe »…) sont les lignes lues à l'intérieur, avec leur cadre sur la page (origine en haut
     /// à gauche) : le site les place sur le schéma découpé, sans demander à une IA de les retrouver.
     static func schemaJSON(_ s: CGRect, lines: [Line], inside all: [Line] = []) -> [String: Any] {
@@ -319,12 +327,18 @@ extension HandwritingReader {
             let r = topDown($0.box)
             return r.maxY <= s.minY + 0.01 && s.minY - r.maxY < 0.12 && r.maxX > s.minX - 0.15 && r.minX < s.maxX + 0.15
         }.max { topDown($0.box).maxY < topDown($1.box).maxY }
-        let title = above.map { typography($0.text).trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
+        // Légende juste sous le schéma (« Édifice volcanique de type explosif ») : courte, centrée, sans point final
+        let below = lines.filter {
+            let r = topDown($0.box), t = $0.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            return r.midY > s.maxY - 0.01 && r.minY - s.maxY < 0.05 && abs(r.midX - s.midX) < 0.2 * s.width && r.width < s.width
+                && t.filter(\.isLetter).count >= 8 && t.count <= 60 && !t.hasSuffix(".") && t.first?.isUppercase == true
+        }.min { topDown($0.box).minY < topDown($1.box).minY }
+        let title = (below ?? above).map { typography($0.text).trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
         let round3 = { (v: CGFloat) -> Double in (Double(v) * 1000).rounded() / 1000 }
         let labels: [[String: Any]] = all.compactMap { line in
             let r = topDown(line.box)
             let text = typography(line.text).trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !text.isEmpty, s.contains(CGPoint(x: r.midX, y: r.midY)) else { return nil }
+            guard !text.isEmpty, isLabel(r, of: s) else { return nil }
             return ["text": String(text.prefix(60)), "box": [round3(r.minX), round3(r.minY), round3(r.width), round3(r.height)]]
         }
         return ["title": String((title.isEmpty ? "Schéma" : title).prefix(120)),
