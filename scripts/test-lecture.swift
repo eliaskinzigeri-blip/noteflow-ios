@@ -110,10 +110,10 @@ struct LectureTests {
         let labels = sj["labels"] as! [[String: Any]]
         precondition(labels.count == 1 && labels[0]["text"] as? String == "L₁", "étiquettes : \(labels)")
         // Annotations : deux lignes n'en font qu'une, une flèche n'est pas un tiret, A et B restent séparés
-        let frame = CGRect(x: 0.2, y: 0.1, width: 0.6, height: 0.5)
+        let zone = CGRect(x: 0.2, y: 0.1, width: 0.6, height: 0.5)
         let two = SchemaLabels.stacked([.init(text: "cheminée", box: CGRect(x: 0.6, y: 0.3, width: 0.08, height: 0.02)),
                                         .init(text: "magmatique", box: CGRect(x: 0.61, y: 0.322, width: 0.09, height: 0.02)),
-                                        .init(text: "volcan", box: CGRect(x: 0.3, y: 0.3, width: 0.05, height: 0.02))], next: [], frame: frame).map(\.text)
+                                        .init(text: "volcan", box: CGRect(x: 0.3, y: 0.3, width: 0.05, height: 0.02))], next: [], frame: zone).map(\.text)
         precondition(Set(two) == ["cheminée magmatique", "volcan"], "annotation sur deux lignes : \(two)")
         precondition(SchemaLabels.clean("-- chambre magmatique (= réservoir)") == "chambre magmatique (= réservoir)" && SchemaLabels.clean("(coulée de lave") == "coulée de lave", "flèches")
         let short = { (t: String, score: Double, lead: Double) in (SchemaLabels.Label(text: t, box: .zero), SchemaLabels.Reading(text: "", sure: 0, short: t, score: score, lead: lead)) }
