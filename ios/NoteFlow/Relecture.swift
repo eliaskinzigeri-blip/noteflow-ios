@@ -173,7 +173,7 @@ enum Relecture {
         }
     }
     static func load(_ units: MLComputeUnits) -> MLModel? {
-        guard let url = Bundle.main.url(forResource: "Relecture", withExtension: "mlmodelc") else { return nil }
+        guard let url = Bundle.main.url(forResource: "Contexte", withExtension: "mlmodelc") else { return nil }
         let c = MLModelConfiguration(); c.computeUnits = units
         return try? MLModel(contentsOf: url, configuration: c)
     }

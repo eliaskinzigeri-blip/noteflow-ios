@@ -40,7 +40,7 @@ jobs:
       - name: Tester la lecture
         run: |
           cp ios/NoteFlow/LexiqueScan.txt ios/NoteFlow/Francais.bin ios/NoteFlow/Mots.txt ios/NoteFlow/Suites.bin ios/NoteFlow/Morceaux.bin "$RUNNER_TEMP/"
-          for m in Lignes Ecriture Relecture; do xcrun coremlcompiler compile "ios/NoteFlow/$m.mlpackage" "$RUNNER_TEMP"; done
+          for m in Lignes Ecriture Contexte; do xcrun coremlcompiler compile "ios/NoteFlow/$m.mlpackage" "$RUNNER_TEMP"; done
           xcrun --sdk macosx swiftc -O -swift-version 5 ios/NoteFlow/{HandModel,Relecture,HandwritingReader,ScanTokens,ScanVocabulary,SchemaDetector,SchemaLabels,ScanStructure,ScanDocuments}.swift scripts/test-lecture.swift -o "$RUNNER_TEMP/test-lecture"
           "$RUNNER_TEMP/test-lecture" scripts
 
