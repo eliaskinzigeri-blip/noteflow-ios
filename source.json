@@ -17,12 +17,12 @@
       "category": "education",
       "versions": [
         {
-          "version": "1.0.102",
-          "buildVersion": "102",
-          "date": "2026-12-23T04:23:45Z",
-          "localizedDescription": "Lecture : modèle entraîné aux siècles, aux calculs, à l'encre pâle et aux lettres déformées",
-          "downloadURL": "https://github.com/eliaskinzigeri-blip/noteflow-ios/releases/download/v1.0.102/NoteFlow.ipa",
-          "size": 27453765,
+          "version": "1.0.108",
+          "buildVersion": "108",
+          "date": "2026-12-23T09:10:16Z",
+          "localizedDescription": "Exercices : « b) » continue l'exercice même après un espace",
+          "downloadURL": "https://github.com/eliaskinzigeri-blip/noteflow-ios/releases/download/v1.0.108/NoteFlow.ipa",
+          "size": 27537970,
           "minOSVersion": "17.0"
         }
       ],
