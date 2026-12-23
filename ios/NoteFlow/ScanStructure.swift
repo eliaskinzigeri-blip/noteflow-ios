@@ -272,6 +272,8 @@ enum ScanStructure {
             if now != nil {
                 let q = rules.asks(rules.withoutBullet(t))
                 if headings[i] { close(); lesson.append(i) }
+                // « b) … » continue l'exercice, même après un espace
+                else if t.range(of: #"^\s*[a-h]\s?\)"#, options: .regularExpression) != nil { now!.paras.append(i); now!.waits = false }
                 else if now!.free || !p.spaced { now!.paras.append(i); now!.waits = false }
                 else if q || now!.waits { now!.paras.append(i); now!.waits = q }
                 else { close(); lesson.append(i) }
