@@ -17,12 +17,12 @@
       "category": "education",
       "versions": [
         {
-          "version": "1.0.108",
-          "buildVersion": "108",
-          "date": "2026-12-23T09:10:16Z",
-          "localizedDescription": "Exercices : « b) » continue l'exercice même après un espace",
-          "downloadURL": "https://github.com/eliaskinzigeri-blip/noteflow-ios/releases/download/v1.0.108/NoteFlow.ipa",
-          "size": 27537970,
+          "version": "1.0.114",
+          "buildVersion": "114",
+          "date": "2026-12-23T11:39:14Z",
+          "localizedDescription": "Modèle de relecture renommé : Xcode créait un fichier du même nom",
+          "downloadURL": "https://github.com/eliaskinzigeri-blip/noteflow-ios/releases/download/v1.0.114/NoteFlow.ipa",
+          "size": 83737321,
           "minOSVersion": "17.0"
         }
       ],
