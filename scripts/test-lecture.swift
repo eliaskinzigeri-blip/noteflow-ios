@@ -293,19 +293,19 @@ struct LectureTests {
         let t1 = ProcessInfo.processInfo.systemUptime
         precondition(Relecture.waits(120), "modèle de relecture absent")
         print("Modèle de relecture prêt en \(Int((ProcessInfo.processInfo.systemUptime - t1) * 1000)) ms")
-        let phrases = [("Une tenure est une terre que le seigneur love aux paysans.", "love", "loue"),
+        let doubtful = [("Une tenure est une terre que le seigneur love aux paysans.", "love", "loue"),
                        ("Les artisans rendent leurs marchandises à la foire.", "rendent", "vendent"),
                        ("En 630, avec une année, il s'empare de la Mecque.", "année", "armée"),
                        ("Les élèves mangent à la cantine du collège.", "cantine", "cantique"),
                        ("Le volcan est entré en éruption pendant une année entière.", "année", "armée")]
-        let doubts = phrases.enumerated().map { (i, p) -> Relecture.Choice in
+        let doubts = doubtful.enumerated().map { (i, p) -> Relecture.Choice in
             let from = p.0.distance(from: p.0.startIndex, to: p.0.range(of: p.1)!.lowerBound)
             return Relecture.Choice(line: i, from: from, to: from + p.1.count, known: true, words: [p.1, p.2], image: [0, -1], french: [0, 0])
         }
         let t2 = ProcessInfo.processInfo.systemUptime
-        let again = Relecture.fix(phrases.map(\.0), doubts, budget: 60).map(\.text)
-        print("Relecture : \(Relecture.windows(phrases.map(\.0), doubts).count) passages en \(Int((ProcessInfo.processInfo.systemUptime - t2) * 1000)) ms : \(again)")
-        for (i, p) in phrases.enumerated() { precondition(again[i].contains(i < 3 ? p.2 : p.1), "« \(again[i]) »") }
+        let again = Relecture.fix(doubtful.map(\.0), doubts, budget: 60).map(\.text)
+        print("Relecture : \(Relecture.windows(doubtful.map(\.0), doubts).count) passages en \(Int((ProcessInfo.processInfo.systemUptime - t2) * 1000)) ms : \(again)")
+        for (i, p) in doubtful.enumerated() { precondition(again[i].contains(i < 3 ? p.2 : p.1), "« \(again[i]) »") }
         _ = HandModel.read(drawn)
         let t0 = ProcessInfo.processInfo.systemUptime
         let got = HandModel.read(drawn)
