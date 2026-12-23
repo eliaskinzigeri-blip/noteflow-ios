@@ -164,15 +164,32 @@ enum Relecture {
         began = true
         DispatchQueue.global(qos: .userInitiated).async {
             _ = pieces
-            if let url = Bundle.main.url(forResource: "Relecture", withExtension: "mlmodelc"),
-               let m = try? MLModel(contentsOf: url, configuration: MLModelConfiguration()) {
-                let blank = Window(ids: [cls, sep] + [Int32](repeating: pad, count: size - 2), mask: [1, 1] + [Int32](repeating: 0, count: size - 2),
-                                   place: [Int32](repeating: 0, count: places), piece: [Int32](repeating: 0, count: places * options), asks: [])
-                if ask(m, blank) != nil { model = m }
+            // La puce la plus rapide qui calcule juste (le 16 bits de certaines déforme les probabilités)
+            for units in [MLComputeUnits.all, .cpuAndGPU, .cpuOnly] {
+                guard let m = load(units), let off = error(m) else { continue }
+                if off < 0.4 { model = m; break }
             }
             ready.signal()
         }
     }
+    static func load(_ units: MLComputeUnits) -> MLModel? {
+        guard let url = Bundle.main.url(forResource: "Relecture", withExtension: "mlmodelc") else { return nil }
+        let c = MLModelConfiguration(); c.computeUnits = units
+        return try? MLModel(contentsOf: url, configuration: c)
+    }
+    /// Phrases témoins : plus grand écart avec les probabilités du modèle d'origine
+    static func error(_ m: MLModel) -> Float? {
+        guard let w = windows(probe.lines, probe.choices).first, let a = ask(m, w) else { return nil }
+        return zip(w.asks, probe.scores).map { q, s in abs(q.at.reduce(0) { $0 + a[$1] } - s) }.max()
+    }
+    static let probe: (lines: [String], choices: [Choice], scores: [Float]) = {
+        let t = [("Une tenure est une terre que le seigneur love aux paysans.", "seigneur ", "love", "loue"),
+                 ("En 630, avec une année, il s'empare de la Mecque.", "avec une ", "année", "armée")]
+        return (t.map(\.0), t.enumerated().map { i, p in
+            let from = p.0.distance(from: p.0.startIndex, to: p.0.range(of: p.1)!.upperBound)
+            return Choice(line: i, from: from, to: from + p.2.count, known: true, words: [p.2, p.3], image: [0, -1], french: [0, 0])
+        }, [-15.88, -1.42, -7.79, -2.98])
+    }()
     /// Modèle prêt ? Attend au plus `seconds`
     static func waits(_ seconds: Double) -> Bool {
         warm()
