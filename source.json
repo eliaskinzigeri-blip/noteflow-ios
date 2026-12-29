@@ -17,12 +17,12 @@
       "category": "education",
       "versions": [
         {
-          "version": "1.0.114",
-          "buildVersion": "114",
-          "date": "2026-12-23T11:39:14Z",
-          "localizedDescription": "Modèle de relecture renommé : Xcode créait un fichier du même nom",
-          "downloadURL": "https://github.com/eliaskinzigeri-blip/noteflow-ios/releases/download/v1.0.114/NoteFlow.ipa",
-          "size": 83737321,
+          "version": "1.0.115",
+          "buildVersion": "115",
+          "date": "2026-12-29T04:48:09Z",
+          "localizedDescription": "Lecture : second réseau, plus fort, qui lit avec le premier ; espaces des renvois ; calcul deux fois plus rapide",
+          "downloadURL": "https://github.com/eliaskinzigeri-blip/noteflow-ios/releases/download/v1.0.115/NoteFlow.ipa",
+          "size": 96725254,
           "minOSVersion": "17.0"
         }
       ],
