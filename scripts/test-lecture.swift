@@ -285,6 +285,8 @@ struct LectureTests {
         precondition(recall(bandRead) >= recall(fullRead) - 0.05, "les bandes lisent moins bien que la page entière")
         // Modèle de son écriture : la page inventée doit être lue comme à l'entraînement (mêmes lignes, même texte)
         precondition(HandModel.available, "modèle d'écriture absent")
+        precondition(HandModel.views(HandModel.Ink(w: 400, d: [Float](repeating: 0, count: 400 * 128)))?.0.count == 2, "second réseau absent")
+        precondition(French.tidy("(doc 1p.34 et doc4 p63) au XIIèmesiècle") == "(doc 1 p. 34 et doc 4 p 63) au XIIème siècle", French.tidy("(doc 1p.34 et doc4 p63) au XIIèmesiècle"))
         let folder = URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "scripts")
         let source = CGImageSourceCreateWithURL(folder.appendingPathComponent("page-test.png") as CFURL, nil)!
         let drawn = CGImageSourceCreateImageAtIndex(source, 0, nil)!
